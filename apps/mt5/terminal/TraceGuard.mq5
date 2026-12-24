@@ -1,5 +1,5 @@
 #property strict
-#property version "23.14"
+#property version "23.16"
 #property description "TRACE | Demo only | inert until explicit account, protection and risk approval"
 #include "TraceCommon.mqh"
 #include "TraceGate.mqh"
@@ -566,6 +566,8 @@ bool SessionOpen()
 // Diagnostics are associated with one decision and never grant authority.
 string rejection="-";
 double checkedPrice=0;
+long checkElapsed=-1,sendElapsed=-1;
+ulong checkStart=0;
 void RejectOpening(string reason)
 {
    rejection=reason;
@@ -582,11 +584,12 @@ string FinalGate(string selected,long deadline)
    return "-";
 }
 
-void OpenSignal()
+void CheckSignal()
 {
    string r[],chosen;
    paused=!ReadRun(chosen) || !diskOK || lockReason!="ok" || dayLock;
-   bool sized=Line("intent.tsv",r,18);
+   bool adaptive=Line("intent.tsv",r,21);
+   bool sized=adaptive || Line("intent.tsv",r,18);
    bool timed=sized || Line("intent.tsv",r,15);
    if((!timed && !Line("intent.tsv",r,13)) || r[3]!=session || !HexText(r[7],20) || r[7]==decision) return;
    long ts=StringToInteger(r[4]),until=StringToInteger(r[5]);
@@ -595,6 +598,7 @@ void OpenSignal()
    if(until<=(long)TimeGMT() && until>ts && until-ts<=3 && ts>created && HexText(r[6],20) &&
       diskOK && !disconnected && historyOK && !unverified && !closeInFlight && !remainingOrder &&
       PositionsTotal()==0 && OrdersTotal()==0){
+      checkElapsed=-1; sendElapsed=-1;
       decision=r[7]; created=ts; strategy=r[6]; entryOrder=positionID=0;
       result="rejected"; retcode=0; rejection="expired"; checkedPrice=0; Persist(); return;
    }
@@ -605,6 +609,7 @@ void OpenSignal()
    holdSeconds=minutes*480;
    int side=(int)StringToInteger(r[8]);
    double vol=StringToDouble(r[9]),px=StringToDouble(r[10]),sl=StringToDouble(r[11]),tp=StringToDouble(r[12]);
+   checkElapsed=-1; sendElapsed=-1;
    decision=r[7]; created=ts; strategy=chosen;
    entryOrder=positionID=0; expectedVolume=vol; bySide=side; result="rejected"; retcode=0;
    long serverAtCreation=ts+(long)TimeTradeServer()-(long)TimeGMT();
@@ -612,6 +617,17 @@ void OpenSignal()
    if(!Persist()){ rejection="storage"; return; }
    if(serverAtCreation/86400!=dayKey){ RejectOpening("day"); return; }
    if(!SessionOpen()){ RejectOpening("hours"); return; }
+   double worse=slip,better=slip,spread=0;
+   if(adaptive){
+      worse=StringToDouble(r[18]); better=StringToDouble(r[19]); spread=StringToDouble(r[20]);
+      if(!MathIsValidNumber(worse) || !MathIsValidNumber(better) || !MathIsValidNumber(spread) ||
+         worse<0 || worse>slip+1e-8 || better<worse || spread<0 ||
+         Num(worse)!=r[18] || Num(better)!=r[19] || Num(spread)!=r[20]){
+         RejectOpening("scope"); return;
+      }
+   }
+   // One extra preflight for a moving quote. No path back here after OrderSend.
+   for(int attempt=0;attempt<2;attempt++){
    if(!SymbolInfoTick(asset,quote)){ RejectOpening("quote"); return; }
    checkedPrice=side==1?quote.ask:quote.bid;
    if(MathAbs((long)TimeTradeServer()-quote.time)>4){ RejectOpening("stale"); return; }
@@ -638,7 +654,15 @@ void OpenSignal()
       (rr>0 && (req.tp-req.price)*side+1e-8<rr*(req.price-req.sl)*side)){ RejectOpening("rr"); return; }
    if(!FillMode(req)){ RejectOpening("fill"); return; }
    if(!MathIsValidNumber(px) || px<=0){ RejectOpening("price"); return; }
-   if(MathAbs(px-req.price)>slip){ RejectOpening("drift"); return; }
+   double change=side*(req.price-px);
+   if(adaptive){
+      if(quote.ask-quote.bid>spread+1e-8){ RejectOpening("spread"); return; }
+      double opposite=change+spread-(quote.ask-quote.bid);
+      if(change>worse+1e-8 || opposite>worse+1e-8 || change < -better-1e-8 ||
+         -change>MathMax(slip,MathMin(MathAbs(px-sl),MathAbs(tp-px))/4)+1e-8){
+         RejectOpening("drift"); return;
+      }
+   }else if(MathAbs(change)>slip){ RejectOpening("drift"); return; }
    double loss=0,margin=0;
    if(!OrderCalcProfit(req.type,asset,vol,req.price,req.sl-side*slip,loss)){ RejectOpening("profit"); return; }
    if(!OrderCalcMargin(req.type,asset,vol,req.price,margin)){ RejectOpening("margin_calc"); return; }
@@ -653,7 +677,7 @@ void OpenSignal()
    if(!OrderCheck(req,check)){ retcode=check.retcode; RejectOpening("check"); return; }
    if(check.margin_free<=0){ retcode=check.retcode; RejectOpening("check_margin"); return; }
    StopRequests();
-   if(!SafeOpen()){ RejectOpening("unsafe"); return; }
+   if(!SafeOpen(attempt>0)){ RejectOpening("unsafe"); return; }
    string issue=FinalGate(strategy,until);
    if(issue!="-"){ RejectOpening(issue); return; }
    // Retain the least protective SL we accepted even if the terminal restarts before the fill.
@@ -670,15 +694,29 @@ void OpenSignal()
    if(!SymbolInfoTick(asset,fresh)){ RejectOpening("quote"); return; }
    if(fresh.bid!=quote.bid || fresh.ask!=quote.ask){
       checkedPrice=side==1?fresh.ask:fresh.bid;
+      if(adaptive && attempt==0) continue;
       RejectOpening("changed"); return;
    }
+   ulong sending=GetTickCount64();
+   checkElapsed=(long)(sending-checkStart);
    bool ok=OrderSend(req,answer);
+   sendElapsed=(long)(GetTickCount64()-sending);
    entryOrder=answer.order; retcode=answer.retcode; result="unknown";
    if(IsRejected(answer.retcode)){ unverified=false; result="rejected"; rejection="broker"; }
    else if(ok && answer.retcode==TRADE_RETCODE_DONE_PARTIAL) result="partial";
    else if(ok && (answer.retcode==TRADE_RETCODE_PLACED || answer.retcode==TRADE_RETCODE_DONE)) result="accepted";
    forceHistory=true; Persist();
    historyOK=Reconcile(); Monitor();
+   return;
+   }
+}
+
+void OpenSignal()
+{
+   string prior=decision;
+   checkStart=GetTickCount64();
+   CheckSignal();
+   if(prior!=decision && checkElapsed<0) checkElapsed=(long)(GetTickCount64()-checkStart);
 }
 
 void Publish()
@@ -697,7 +735,8 @@ void Publish()
        lock,Num(peak),Num(dayBase),decision,result,entryOrder,positionID,(int)reportedReady,(int)paused,
        (int)foreign,(int)cashChanged,lastUtc,(int)closeInFlight,lastStop,retcode,boot,(int)unverified,
        (int)liquidate,beat,(int)drawdown,proof,continuousSince,dayKey,(learningLot>0?"learn-size-v1":"brackets-v3"),
-       "23.14",result=="rejected"?rejection:"-",Num(checkedPrice));
+       "23.16",result=="rejected"?rejection:"-",Num(checkedPrice),
+       TerminalInfoInteger(TERMINAL_PING_LAST),checkElapsed,sendElapsed);
    int n=0;
    for(int i=0;i<PositionsTotal();i++){
       if(PositionGetTicket(i)>0 && Owned()){ FileWrite(f,"owned",positionID); n++; }
@@ -745,7 +784,7 @@ void OnTimer()
    // New sized requests get a full safety cycle sooner. Keep regular checks at 200 ms.
    if(ms>lastMonitor && ms-lastMonitor<200 && TerminalInfoInteger(TERMINAL_CONNECTED) && !disconnected){
       string incoming[];
-      if(paused || !Line("intent.tsv",incoming,18) || incoming[3]!=session || incoming[7]==decision) return;
+      if(paused || (!Line("intent.tsv",incoming,21) && !Line("intent.tsv",incoming,18)) || incoming[3]!=session || incoming[7]==decision) return;
    }
    if(!TerminalInfoInteger(TERMINAL_CONNECTED)){
       disconnected=true; paused=true; historyOK=false; forceHistory=true;

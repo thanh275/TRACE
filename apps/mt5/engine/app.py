@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from . import live_context, providers, telegram, contextpack, frames, qwen, library, research, chat, recovery, news, comparison, proposals, ledger
 from .desk import Desk
 from .mt5_link import DemoLink
-from . import sizing, trade_review, demo_learning, demo_frames, assistant, reflex, experience, oversight, adaptation, planning, observatory
+from . import execution, sizing, trade_review, demo_learning, demo_frames, assistant, reflex, experience, oversight, adaptation, planning, observatory
 from . import evolution, economy, macro, micro, reference as external_data
 from .forward import Forward,history,open_pair
 from .multiframe import Timeframes
@@ -1522,21 +1522,27 @@ class App:
                not self.next_scan and not gate(d,a,g,chosen["policy"]["id"]),"Đã chặn yêu cầu mở mới.")
         try:
             note=self.reviews_ai.take(self,p,at)
+            limits=None
+            sl,tp=p["A"]["sl"],p["A"]["tp"]
             if not remote and note.get("allocation") and p.get("learning"):
                 a=self.terminal.entry_quote(a,g,p,now(),trade_review.entry_drift(p))
                 k=costs(a,self.observed)
                 insist(k["slip"]<=d["proof"]["slippage"] and k["fee"]<=d["proof"]["cost"],
                        "Báo giá mới vượt chi phí đã duyệt.")
+                if g.get("revision")=="23.16":
+                    ticks=self.market.ticks(a,a["tick_ms"]-15000,a["tick_ms"]+1,5000)
+                    limits=execution.window(a,p,d["proof"]["slippage"],g["ping_us"],ticks)
+                    sl,tp=execution.brackets(a,p)
             admitted=time.monotonic()
-            plan=self.control.intention(a,g,d["strategy"],p["side"],p["A"]["sl"],p["A"]["tp"],now(),allocation=note.get("allocation"))
+            plan=self.control.intention(a,g,d["strategy"],p["side"],sl,tp,now(),allocation=note.get("allocation"))
             plan=dict(plan)
-            add_decision(self.j,a,dict(plan,remote=remote,learning=demo_learning.active(d),analysis=note,rationale=chosen["policy"]["style"],ref=chosen["id"],paper=p["id"],
+            add_decision(self.j,a,dict(plan,execution=limits,remote=remote,learning=demo_learning.active(d),analysis=note,rationale=chosen["policy"]["style"],ref=chosen["id"],paper=p["id"],
                 score=p["score"],news=p["news"],event=p.get("event"),bar=p["bar"],signal=p["signal"]))
             exporting=time.monotonic()
-            self.terminal.order(a,d,plan,now())
+            self.terminal.order(a,d,plan,now(),limits)
             delivered=time.monotonic()
             self.plan_watch=(plan["id"],delivered)
-            interval(self.j,plan["id"],prepare_ms=(exporting-admitted)*1000,write_ms=(delivered-exporting)*1000,
+            interval(self.j,plan["id"],ai_ms=note.get("ai_ms",-1),prepare_ms=(exporting-admitted)*1000,write_ms=(delivered-exporting)*1000,
                      quote_age_ms=max(0,a["quote_age"]*1000))
             self.notify("trade","Đã chuyển ý định cho EA, đang chờ đối chiếu.")
             return True
@@ -1546,6 +1552,10 @@ class App:
             self.control.response(plan["id"],"cancelled",True)
             self.notify("warning",str(exc))
         except Denied as exc:
+            if not d["pending"]:
+                with self.j.db:
+                    self.j.db.execute("""UPDATE trade_checks SET state='blocked',updated=?
+                         WHERE src=? AND id=? AND stage='entry' AND state='checked'""",(now(),self.src,p["id"]))
             self.j.event("trade","Đứng ngoài sau bước kiểm tra lệnh.",dict(reason=str(exc)))
             self.notify("warning",str(exc))
         return False
@@ -2846,7 +2856,7 @@ class App:
             self.learned=training_review(self.j,self.src,limit=12)["recent"]
             self.learned_key=key
         return dict(view=self.selected,offline=self.offline,now=now(),revision=self.state_revision,account=status_reference(a,g),
-                    mt5_setup=self.install_status,installing=self.install_job is not None,market=self.market_status,guard=self.guard_status,info=self.info,quality=self.quality,observed=self.observed,
+                    mt5_setup=self.install_status,installing=self.install_job is not None,market=self.market_status,guard=self.guard_status,ping_us=(g or {}).get("ping_us"),info=self.info,quality=self.quality,observed=self.observed,
                     service=self.router.choice,local_models=self.local_models,efforts=dict(ollama=self.local_efforts,deepseek=providers.DEEP_EFFORTS),
                     plans=self.plans.view(self,now()),study_lab=self.observatory.view(self,now()),
                     panel=self.observatory.panel(self,now()),

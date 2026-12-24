@@ -36,7 +36,17 @@ nav,.header-side,.row,.line,.cluster,.switch,.section-heading,.page-top{display:
 nav{gap:5px;height:100%;margin-left:12px}
 nav button{height:38px;padding:0 16px;gap:9px;font-size:14px;font-weight:550}
 nav .selected,.switch .selected{color:var(--green);background:var(--mint);font-weight:650}
-.header-side{margin-left:auto;gap:18px}
+.header-side{margin-left:auto;gap:12px}
+.language{display:inline-flex;align-items:center;position:relative;color:var(--green)}
+.language svg{position:absolute;left:9px;pointer-events:none}
+.language:after{content:"";position:absolute;right:10px;width:5px;height:5px;transform:translateY(-2px) rotate(45deg);border:solid currentColor;border-width:0 1.5px 1.5px 0;pointer-events:none}
+#language{-webkit-appearance:none;appearance:none;border:1px solid var(--border);border-radius:9px;padding:6px 23px 6px 31px;font-size:13px;color:inherit;cursor:pointer;background-color:white;min-height:34px}
+@media(max-width:1080px){
+ header nav button,header .header-side button.emergency{font-size:12px;padding-inline:6px;white-space:nowrap}
+ header nav i,header .brand svg,.language svg{display:none}
+ #language{padding-left:5px;font-size:12px}
+ header .header-side .badge{white-space:normal;max-width:110px;line-height:1.2}
+}
 .line,.page-top,.section-heading{justify-content:space-between}
 .row{gap:7px}.cluster{flex-wrap:wrap;gap:8px}
 .badge{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;font-size:12px;font-weight:600;color:var(--muted);

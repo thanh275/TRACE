@@ -2,9 +2,15 @@
 
 [Tiếng Việt](../README.md#tiếng-việt) · [Architecture](ARCHITECTURE.md) · [Contributing](../CONTRIBUTING.md)
 
-TRACE is a Vietnamese-language research workspace for XAUUSD. It reads MetaTrader 5 quotes, groups closed minute bars into five timeframes, evaluates ideas and records simulated trades separately from broker Demo fills. Disabling Demo on a timeframe leaves its research and paper trading available.
+TRACE is a multilingual research workspace for XAUUSD. It reads MetaTrader 5 quotes, groups closed minute bars into five timeframes, evaluates ideas and records simulated trades separately from broker Demo fills. Disabling Demo on a timeframe leaves its research and paper trading available.
 
-![Isolated QA session, Demo disabled](images/activity.png)
+![AI activity in an isolated English QA session with Demo disabled](images/activity.png)
+
+Use the globe beside the status badge to switch languages. To configure an AI provider, open **Choose AI**. The screenshot below uses sample model names and does not connect to a provider.
+
+![English AI model picker in an isolated session](images/ai-picker.png)
+
+[Quote checks, latency and missed entries](EXECUTION.md)
 
 ## Quick start
 

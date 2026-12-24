@@ -13,6 +13,8 @@ TRACE nghiên cứu XAUUSD và hỗ trợ giao dịch bằng tiền ảo trên E
 
 ## Chọn AI
 
+Nút hình địa cầu cạnh trạng thái chuyển ngôn ngữ. Hai ảnh trên GitHub được chụp bằng tiếng Anh trong bản kiểm thử tách biệt, dùng dữ liệu mẫu. Xem [cách kiểm tra giá và đo độ trễ](EXECUTION.md#tiếng-việt).
+
 ![Chọn mô hình trong môi trường kiểm thử](images/ai-picker.png)
 
 Trong **Hoạt động AI → Chọn AI**, chọn cách kết nối rồi chọn mô hình. Khi chuyển dịch vụ, đợi TRACE xử lý xong yêu cầu, tạm dừng mở lệnh và kiểm tra tài khoản trống. Đổi AI không cấp thêm quyền Demo. Mỗi ghi chú chia sẻ chỉ dành cho đúng dịch vụ đã chọn.

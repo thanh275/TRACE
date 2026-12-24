@@ -24,7 +24,7 @@ flowchart LR
 | Thư mục | Vai trò |
 | --- | --- |
 | [mac](../apps/mt5/mac) | Ứng dụng Swift, WebKit, Chuỗi khóa và kết nối nhà cung cấp |
-| [ui](../apps/mt5/ui) | Giao diện tiếng Việt, trạng thái kết nối, duyệt quyền và báo cáo |
+| [ui](../apps/mt5/ui) | Giao diện đa ngôn ngữ, trạng thái kết nối, duyệt quyền và báo cáo |
 | [engine](../apps/mt5/engine) | Python xử lý dữ liệu, nghiên cứu, chấm điểm, quản lý quyền và đối chiếu |
 | [terminal](../apps/mt5/terminal) | MQL5 đọc dữ liệu, lịch và kiểm tra yêu cầu Demo tại MT5 |
 | [tests/mt5](../tests/mt5) | Dữ liệu giả, kiểm thử cầu nối, chiến lược, EA và giao diện |

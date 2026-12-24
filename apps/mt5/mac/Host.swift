@@ -41,12 +41,17 @@ final class TraceHost: NSObject, NSApplicationDelegate, WKScriptMessageHandler, 
     let qa = QA()
     #endif
 
+    private let languages = ["vi","en","es","zh-Hans","ja"]
     func applicationDidFinishLaunching(_ n: Notification) {
         configureMenu()
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
         config.userContentController.add(self, name:"trace")
+        if let language=UserDefaults.standard.string(forKey:"traceLanguage"), languages.contains(language) {
+            config.userContentController.addUserScript(WKUserScript(source:"window.traceLanguage='\(language)'",
+                injectionTime:.atDocumentStart,forMainFrameOnly:true))
+        }
         web = WKWebView(frame:.zero,configuration:config)
         web.navigationDelegate = self
         web.allowsBackForwardNavigationGestures = false
@@ -582,6 +587,12 @@ final class TraceHost: NSObject, NSApplicationDelegate, WKScriptMessageHandler, 
     func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage) {
         guard message.frameInfo.isMainFrame,message.name=="trace", message.webView===web,
               message.frameInfo.request.url?.isFileURL==true,let obj=message.body as? JSON,let op=obj["op"] as? String else { return }
+        if op=="language" {
+            if let language=obj["value"] as? String, languages.contains(language) {
+                UserDefaults.standard.set(language,forKey:"traceLanguage")
+            }
+            return
+        }
         if op=="cloud" { modelPanel.receive(obj);return }
         if op=="telegram" { telegramPanel.receive(obj);return }
         if op.hasPrefix("native") || op=="host" || op=="shutdown" { return }

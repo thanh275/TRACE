@@ -218,13 +218,20 @@ final class QA {
         }
         if !["full","draft","review"].contains(where:{ FileManager.default.fileExists(atPath:base.appendingPathComponent($0).path) }) {
             tests.insert(contentsOf:[
+                ("$('#language').value='en';$('#language').dispatchEvent(new Event('change'))","document.documentElement.lang==='en' && $('#mode').previousElementSibling.contains($('#language')) && $('header .emergency').textContent.includes('Emergency stop') && !S.safety.enabled && "+ok,"activity-en"),
+                ("$('#language').value='es';$('#language').dispatchEvent(new Event('change'))","$('header .emergency').textContent.includes('Parada urgente') && $('header .emergency').getBoundingClientRect().right<=innerWidth && !S.safety.enabled",""),
+                ("$('#language').value='ja';$('#language').dispatchEvent(new Event('change'))","$('header .emergency').textContent.includes('緊急停止') && $('#language').value==='ja' && !S.safety.enabled",""),
+                ("$('#language').value='zh-Hans';$('#language').dispatchEvent(new Event('change'))","$('header .emergency').textContent.includes('紧急停止') && $('#mode').textContent.includes('沙盒') && !S.safety.enabled",""),
+                ("$('#language').value='vi';$('#language').dispatchEvent(new Event('change'))","$('header .emergency').textContent.includes('Dừng khẩn cấp') && !S.safety.enabled",""),
                 ("$('#tradeToggle').click()","$('#panel').open && $('#panel').innerText.includes('Phê duyệt Demo') && !$('#tradeToggle').checked && !S.safety.enabled",""),
                 ("hide();$('#runAI').click()","$('[data-do=confirm]')?.dataset.action==='research_off'",""),
                 ("$('[data-do=confirm]').click()","!S.settings.research && $('#runAI span').innerText==='ĐANG DỪNG' && !S.safety.enabled","paused"),
                 ("$('#runAI').click()","$('[data-do=confirm]')?.dataset.action==='research_on'",""),
                 ("$('[data-do=confirm]').click()","S.settings.research && !S.safety.enabled && $('#runAI span').innerText==='ĐANG CHẠY'",""),
-                ("S.local_models=null; S.service.effort='off'; cloudAction=''; $('[data-do=providers]').click()","$('#panel').open && cloudAction==='' && !cloudBusy","ai-picker"),
-                ("S.local_models=[{name:S.service.model,size:19000000000,efforts:['off','low']},{name:'family/test:8b',size:5000000000,efforts:['on']}];providerOptions()","$('#reasoningChoice').value==='off' && !$('[data-do=chooseModel]').disabled",""),
+                ("S.local_models=null; S.service.effort='default'; cloudAction=''; $('[data-do=providers]').click()","$('#panel').open && cloudAction==='' && !cloudBusy","ai-picker"),
+                ("$('#language').value='en';$('#language').dispatchEvent(new Event('change'))","$('#panel').open && $('#dialogContent').innerText.includes('Choose an AI model') && !S.safety.enabled && $('[data-do=chooseModel]').disabled","ai-picker-en"),
+                ("$('#language').value='vi';$('#language').dispatchEvent(new Event('change'))","$('#dialogContent').innerText.includes('Chọn mô hình AI')",""),
+                ("S.service.effort='off';S.local_models=[{name:S.service.model,size:19000000000,efforts:['off','low']},{name:'family/test:8b',size:5000000000,efforts:['on']}];providerOptions()","$('#reasoningChoice').value==='off' && !$('[data-do=chooseModel]').disabled",""),
                 ("$('#modelChoice').value='family/test:8b';$('#modelChoice').dispatchEvent(new Event('change'));providerOptions()","$('#modelChoice').value==='family/test:8b' && all('#reasoningChoice option').map(x=>x.value).join(',')==='default,on' && S.service.model!=='family/test:8b'",""),
                 ("const c=S.service; S.service={provider:'deepseek',model:'deepseek-v4-pro'};showCurrentProvider();S.service=c","$('#assistantRow')?.innerText.includes('Ollama hỗ trợ') && !S.assistant.enabled && $('#assistantRow button').getAttribute('aria-checked')==='false'","assistant-mac"),
                 ("$('[data-provider=deepseek]').click()","$('#cloudNote')?.innerText.includes('Mẫu cách ly') && !!$('[data-method=key]') && !$('#providerOptions input[type=password]') && $('[data-do=chooseModel]').disabled && $('#modelChoice').options.length===2&&all('#reasoningChoice option').map(x=>x.value).join(',')==='default,off,low,high,max'","deepseek"),

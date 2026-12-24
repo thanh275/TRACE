@@ -361,7 +361,7 @@ class Reviews:
         self.ticket=None
         cancel=threading.Event()
         self.current=dict(src=app.src,p=p,basis=basis,scope=app._scope(),until=until,version=app.model["version"],
-                          cancel=cancel,end=time.monotonic()+until-stamp,result=None)
+                          cancel=cancel,started=time.monotonic(),end=time.monotonic()+until-stamp,result=None)
         if planned:
             self.current["claim"]=app.plans.consume(app,planned,stamp,p)
             if not self.current["claim"]:
@@ -488,7 +488,9 @@ class Reviews:
         if kind==ENTRY:
             if self.current:
                 if result:
-                    self.current["result"]=result
+                    self.current["result"]=dict(result)
+                    if "started" in self.current:
+                        self.current["result"]["ai_ms"]=round((time.monotonic()-self.current["started"])*1000,2)
                 else:
                     state="expired" if isinstance(error,providers.SignalWithdrawn) else "unavailable"
                     self.record(app,self.current,state,stamp)

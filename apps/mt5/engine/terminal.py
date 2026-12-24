@@ -31,6 +31,7 @@ REJECTIONS={
     "rr":"Giá mới không đáp ứng RR hoặc hướng TP/SL",
     "fill":"Không có cách khớp lệnh phù hợp",
     "price":"Giá dự kiến không hợp lệ",
+    "spread":"Spread tăng sau khi tính lot",
     "drift":"Chênh giá vượt giới hạn",
     "profit":"MT5 không tính được rủi ro tới SL",
     "margin_calc":"MT5 không tính được ký quỹ",
@@ -52,8 +53,13 @@ def response_details(g,plan):
     if g["result"]=="rejected":
         key=g.get("rejection")
         info.update(gate=key,reason=REJECTIONS.get(key,"EA chưa ghi rõ bước từ chối"))
-        if g.get("checked_price"):
-            info.update(checked_price=g["checked_price"],drift=round(abs(plan["price"]-g["checked_price"]),8))
+    if g.get("revision")=="23.16":
+        for k in ("ea_ms","send_ms"):
+            if k in g:
+                info[k]=g[k]
+    if g.get("checked_price"):
+        change=round((g["checked_price"]-plan["price"])*plan["side"],8)
+        info.update(checked_price=g["checked_price"],drift=abs(change),signed_drift=change)
     return info
 
 
@@ -85,8 +91,14 @@ class Terminal(Bridge):
     def read_guard(self,a):
         h,rows=decode(self.frame("guard"),"guard")
         details={}
-        if len(h)==len(GUARD_FIELDS)+3 and h[-3]=="23.14":
-            details=dict(revision=h[-3],rejection=h[-2],checked_price=number(h[-1]))
+        if len(h)==len(GUARD_FIELDS)+6 and h[-6]=="23.16":
+            details["ping_us"]=natural(h[-3])
+            for k,v in zip(("ea_ms","send_ms"),h[-2:]):
+                if v!="-1":
+                    details[k]=natural(v)
+            h=h[:-3]
+        if len(h)==len(GUARD_FIELDS)+3 and h[-3]==("23.16" if details else "23.14"):
+            details.update(revision=h[-3],rejection=h[-2],checked_price=number(h[-1]))
             require((h[-2]=="-" or h[-2] in REJECTIONS) and details["checked_price"]>=0)
             h=h[:-3]
         if len(h)==len(GUARD_FIELDS)-1:
@@ -118,7 +130,7 @@ class Terminal(Bridge):
 
     def entry_quote(self,a,g,p,stamp,drift):
         """The newer tick is scoped to sizing only. Never revive a stale Reader snapshot."""
-        if g.get("revision")!="23.14":
+        if g.get("revision") not in ("23.14","23.16"):
             return a
         try:
             h,rows=decode(read_bytes(self.folder/"entry_quote.tsv",512),"entry_quote")
@@ -167,7 +179,7 @@ class Terminal(Bridge):
             d["day"]==g["day_key"]==a["server_time"]//86400
         write_line(self.folder/"run.tsv",header+[ts,"run" if run else "pause",d["strategy"] or "-",d["epoch"]])
 
-    def _check_order(self,a,d,plan,ts):
+    def _check_order(self,a,d,plan,ts,limits=None):
         header=bind(a,d)
         insist(d["proof"]["accepted"] and not d["locks"] and not d.get("settling") and not d["paused"] and not d["gap"] and a["fresh"] and d["pending"]==plan and
                plan["created"]<=ts<plan["expires"]<=plan["created"]+3 and plan["session"]==d["session"] and
@@ -189,6 +201,11 @@ class Terminal(Bridge):
                and guard["day_key"]==d["day"]==a["server_time"]//86400
                and guard["lock"]=="ok" and not guard["pending"] and not guard["paused"] and
                -1<=ts-guard["beat"]<=3,"EA chưa sẵn sàng.")
+        if limits is not None:
+            insist(dynamic and plan.get("profile") and guard.get("revision")=="23.16" and
+                   0<=limits["adverse"]<=d["proof"]["slippage"]+1e-8 and
+                   limits["favorable"]>=limits["adverse"] and abs(limits["spread"]-(a["ask"]-a["bid"]))<1e-8,
+                   "Không còn khớp báo giá hoặc phiên EA.")
         if dynamic:
             choice=plan["sizing"]
             insist(guard["protection"]==sizing.PROTOCOL and isinstance(choice,dict)
@@ -197,9 +214,9 @@ class Terminal(Bridge):
                    "Khối lượng hoặc ngân sách không còn hợp lệ.")
         return header
 
-    def order(self,a,d,plan,ts):
+    def order(self,a,d,plan,ts,limits=None):
         try:
-            header=self._check_order(a,d,plan,ts)
+            header=self._check_order(a,d,plan,ts,limits)
         except (Denied,FrameError,FileNotFoundError) as exc:
             raise BeforeDelivery("Đã bỏ ý định trước khi gửi vì giá, quyền hoặc trạng thái EA thay đổi.") from exc
         marker=self.folder/("sent-"+d["session"]+".id")
@@ -210,7 +227,8 @@ class Terminal(Bridge):
         write_line(self.folder/"intent.tsv",header+[plan[k] for k in
                    ("created","expires","strategy","id","side","volume","price","sl","tp")]+
                    ([plan["profile"]["minutes"],plan["profile"]["rr"] or 0] if plan.get("profile") else [])+
-                   ([sizing.PROTOCOL,d["proof"]["version"],plan["sizing"]["budget"]] if "sizing" in plan else []))
+                   ([sizing.PROTOCOL,d["proof"]["version"],plan["sizing"]["budget"]] if "sizing" in plan else [])+
+                   ([float(limits[k]) for k in ("adverse","favorable","spread")] if limits else []))
 
     def validate_management(self,a,d,g,decision,action,target,new_tp=None):
         header=bind(a,d)
@@ -279,6 +297,7 @@ class Terminal(Bridge):
             return dict(added=0,observed=observed)
         seen=set()
         updated=set()
+        protective=set()
         with j.db:
             for r in rows:
                 require(len(r) in (15,16) and r[0]=="deal" and token(r[-1],20,True))
@@ -289,7 +308,13 @@ class Terminal(Bridge):
                     require(re.fullmatch("DEAL_REASON_[A-Z_]{2,24}",r[14]))
                     fill["origin"]=r[14]
                 require(fill["entry"] in (0,1,2,3) and fill["side"] in (0,1) and
-                        min(fill[k] for k in ("volume","price","deal","order","position"))>0)
+                        min(fill[k] for k in ("volume","price","deal","position"))>0)
+                if fill["order"]==0:
+                    # A broker-side stop can carry a deal ticket but no order ticket.
+                    require(fill["entry"]==1 and fill["id"]=="-" and
+                            (fill["reason"],fill.get("origin")) in
+                            ((4,"DEAL_REASON_SL"),(5,"DEAL_REASON_TP"),(6,"DEAL_REASON_SO")))
+                    protective.add(fill["position"])
                 require(begin*1000<=fill["time"]<(stamp+3)*1000)
                 seen.add(str(fill["deal"]))
                 fill["session"]=g["session"]
@@ -307,9 +332,36 @@ class Terminal(Bridge):
             for deal,payload in j.db.execute("SELECT deal,payload FROM fills WHERE src=? AND t>=?",(src,begin*1000)):
                 if deal not in seen and json.loads(payload)["session"]==g["session"]:
                     raise FillConflict("Lịch sử mới thiếu lần khớp đã ghi. Cần đối chiếu.")
+            if protective:
+                verify_protective_exits(j,src,g["session"],protective)
             ledger.fills_changed(j,src,updated)
         self._verified=signature
         return dict(added=added,observed=observed)
+
+
+def verify_protective_exits(j,src,session,positions):
+    """Check the whole position after indexing, even for reversed delivery order."""
+    for position in positions:
+        ids={r[0] for r in j.db.execute("""SELECT request FROM execution_map WHERE
+            src=? AND session=? AND position=? AND request!='-' UNION SELECT id FROM outcomes
+            WHERE src=? AND session=? AND position=? AND book='demo'""",
+            (src,session,str(position),src,session,str(position)))}
+        require(len(ids)==1)
+        rows=demo_rows(j,src,limit=-1,ids=ids)
+        require(len(rows)==1 and rows[0]["session"]==session and rows[0]["position"]==position)
+        row=rows[0]
+        require(row["side"] in (-1,1) and row["status"] in ("closed","partial"))
+        side=0 if row["side"]==1 else 1
+        remaining=0
+        for f in row["fills"]:
+            if f["entry"]==0:
+                require(f["order"]>0 and f["side"]==side and f["id"] in ("-",row["id"]) and
+                        (f["id"]==row["id"] or any(h.get("order")==f["order"] and
+                         h.get("position")==position for h in row.get("history",[]))))
+                remaining+=f["volume"]
+            else:
+                require(f["entry"]==1 and f["side"]!=side and f["volume"]<=remaining+1e-8)
+                remaining-=f["volume"]
 
 
 def final_response(j,a,g,plan):
@@ -351,7 +403,7 @@ def interval(j,ident,**values):
     times=p.setdefault("timing",{})
     changed=False
     for key,value in values.items():
-        if key not in times and key in ("prepare_ms","write_ms","response_ms","confirmed_ms","quote_age_ms") and value>=0:
+        if key not in times and key in ("ai_ms","prepare_ms","write_ms","response_ms","confirmed_ms","quote_age_ms") and value>=0:
             times[key]=round(value,2)
             changed=True
     if changed:

@@ -44,7 +44,7 @@ TRADE_ACTION_DEAL,TRADE_ACTION_SLTP,TRADE_ACTION_REMOVE,TRADE_RETCODE_CLIENT_DIS
 TRADE_RETCODE_INVALID,TRADE_RETCODE_INVALID_FILL,TRADE_RETCODE_INVALID_PRICE,TRADE_RETCODE_INVALID_STOPS,
 TRADE_RETCODE_INVALID_VOLUME,TRADE_RETCODE_MARKET_CLOSED,TRADE_RETCODE_NO_MONEY,TRADE_RETCODE_PLACED,TRADE_RETCODE_PRICE_CHANGED,
 TRADE_RETCODE_REJECT,TRADE_RETCODE_REQUOTE,TRADE_RETCODE_SERVER_DISABLES_AT,TRADE_RETCODE_TRADE_DISABLED,TRADE_TRANSACTION_DEAL_ADD,
-MQL_TESTER,MQL_TRADE_ALLOWED,TERMINAL_CONNECTED,TERMINAL_TRADE_ALLOWED,CP_UTF8,CRYPT_HASH_SHA256,WHOLE_ARRAY};
+MQL_TESTER,MQL_TRADE_ALLOWED,TERMINAL_CONNECTED,TERMINAL_PING_LAST,TERMINAL_TRADE_ALLOWED,CP_UTF8,CRYPT_HASH_SHA256,WHOLE_ARRAY};
 enum {POSITION_TYPE_BUY=0,POSITION_TYPE_SELL=1,DEAL_ENTRY_IN=0,DEAL_ENTRY_OUT=1,
       DEAL_ENTRY_OUT_BY=3,DEAL_TYPE_BUY=0,DEAL_TYPE_SELL=1};
 enum {SYMBOL_ORDER_MARKET=1,SYMBOL_ORDER_SL=16,SYMBOL_ORDER_TP=32,SYMBOL_FILLING_FOK=1,SYMBOL_FILLING_IOC=2,
@@ -147,6 +147,7 @@ int MQLInfoInteger(int k){return k==MQL_TRADE_ALLOWED && allowed;}
 int TerminalInfoInteger(int k){
     if(k==TERMINAL_BUILD)return 5001;
     if(k==TERMINAL_MAXBARS)return 100000;
+    if(k==TERMINAL_PING_LAST)return 60000;
     return k==TERMINAL_CONNECTED?connected:allowed;
 }
 string AccountInfoString(int k){
@@ -248,6 +249,9 @@ long PositionGetInteger(int k){
 bool OrderCalcProfit(int,string,double v,double a,double b,double &loss){loss=-std::abs(a-b)*v*100;return true;}
 bool OrderCalcMargin(int,string,double vol,double px,double &m){m=vol*px;return true;}
 bool OrderCheck(MqlTradeRequest&,MqlTradeCheckResult&c){
+   static int checks=0;
+   if(scenario=="learn_size_refresh" && checks++==0){ask-=.20;bid-=.20;}
+   if(scenario=="learn_size_repeat"){ask-=.01;bid-=.01;}
    if(scenario=="wrong")wrongLogin=true;
    c.margin_free=marginFree;
    return true;
@@ -327,6 +331,9 @@ static void signal(){
         string cap=scenario=="learn_size_low"?"24.00000000":scenario=="learn_size_high"?"101.00000000":"25.00000000";
         string binding=scenario=="learn_size_other"?string(64,'0'):evidence;
         values+="\t5\t1.5\tlearn-size-v1\t"+binding+"\t"+cap;
+        if(scenario=="learn_size_refresh"||scenario=="learn_size_repeat"||scenario=="learn_size_better"||
+           scenario=="learn_size_worse"||scenario=="learn_size_far"||scenario=="learn_size_spread")
+            values+="\t0.10000000\t0.30000000\t0.20000000";
     }
     if(scenario=="m5" || scenario=="m5_restart")values+="\t5\t1.5";
     if(scenario=="insufficient_rr")values+="\t15\t3";
@@ -442,6 +449,10 @@ int main(int argc,char **argv){
     if(scenario=="no_history"){historyAvailable=false;forceHistory=true;}
     if(scenario=="invalid")marginFree=0;
     if(scenario=="slip"){bid+=2;ask+=2;}
+    if(scenario=="learn_size_better"){bid-=.20;ask-=.20;}
+    if(scenario=="learn_size_worse"){bid+=.11;ask+=.11;}
+    if(scenario=="learn_size_far"){bid-=.31;ask-=.31;}
+    if(scenario=="learn_size_spread"){bid-=.02;}
     if(scenario=="io")goodIO=false;
     if(scenario=="deleted_state")filesystem.erase(TRACE_DIR+StateFile());
     if(scenario=="damaged_state"){
@@ -450,7 +461,13 @@ int main(int argc,char **argv){
     }
     OnTimer();
     if(scenario.find("learn_size")==0){
-        if(scenario=="learn_size"){assert(sentBuys==1 && heldLots==.1);}
+        if(scenario=="learn_size_refresh"||scenario=="learn_size_better"){
+            assert(sentBuys==1 && heldLots==.1 && sendElapsed>=0 && checkedPrice==ask);
+            OnTimer();assert(sentBuys==1);
+        }else if(scenario=="learn_size_repeat")assert(!sentBuys && rejection=="changed");
+        else if(scenario=="learn_size_worse"||scenario=="learn_size_far")assert(!sentBuys && rejection=="drift");
+        else if(scenario=="learn_size_spread")assert(!sentBuys && rejection=="spread");
+        else if(scenario=="learn_size"){assert(sentBuys==1 && heldLots==.1);}
         else {assert(sentBuys==0);
             assert(rejection==(scenario=="learn_size_low"?"adverse":scenario=="learn_size_high"?"budget":"scope"));
         }

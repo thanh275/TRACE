@@ -53,6 +53,7 @@ def compile_program(name,folder):
 
 def tests():
     call(["node","--check",APP/"ui/app.js"])
+    call(["node","--check",APP/"ui/locale.js"])
     call(["bash","scripts/mt5-lab.sh"])
     call(["xcrun","clang++","-std=c++17","-Wall","-Werror","-O2","tests/mt5/gate.cpp","-o",check(WORK/"gate")])
     call([WORK/"gate"])
@@ -83,7 +84,7 @@ def tests():
 
 def source_stamp():
     files=[ROOT/"scripts/mt5-bundle.py",ROOT/"apps/desktop/mac/Info.plist",ROOT/"apps/desktop/src-tauri/icons/AppIcon.icns"]
-    for group,patterns in [("engine",("*.py",)),("mac",("*.swift","lab.c")),("ui",("index.html","style.css","app.js")),
+    for group,patterns in [("engine",("*.py",)),("mac",("*.swift","lab.c")),("ui",("index.html","style.css","app.js","locale.js")),
                            ("terminal",("*.mq5","*.mqh","*.java"))]:
         for pattern in patterns:
             files.extend(check(APP/group).glob(pattern))
@@ -169,7 +170,7 @@ def build(qa,stage=False):
         with (ROOT/"apps/desktop/mac/Info.plist").open("rb") as f:
             info=plistlib.load(f)
         info.update(CFBundleIdentifier=IDENTIFIER+(".qa" if qa else ""),CFBundleName=name,CFBundleDisplayName=name,
-                    CFBundleShortVersionString="1.0.0",CFBundleVersion="2315",CFBundleExecutable="TRACE",
+                    CFBundleShortVersionString="1.0.0",CFBundleVersion="2316",CFBundleExecutable="TRACE",
                     LSMinimumSystemVersion="13.0",NSHighResolutionCapable=True)
         with (contents/"Info.plist").open("wb") as f:
             plistlib.dump(info,f)
@@ -182,12 +183,12 @@ def build(qa,stage=False):
         copy(WORK/"trace-lab",mac/"trace-lab")
         (mac/"trace-lab").chmod(0o755)
         copy(ROOT/"apps/desktop/src-tauri/icons/AppIcon.icns",res/"AppIcon.icns")
-        for name in ("index.html","style.css","app.js"):
+        for name in ("index.html","style.css","app.js","locale.js"):
             copy(APP/"ui"/name,res/"ui"/name)
         for name in ("__init__","app","chat","comparison","contextpack","live_context","forward","frames","history","hypothesis","journal","lab","learning","ledger","library","main","market","meter","multiframe","providers",
                      "reference","micro","economy","macro","bulletin","desk","evolution","qwen","quotes","replay","reports","research","news","proposals","safeio","safety","sizing","snapshots","terminal","telegram","recovery","provision","trade_review","demo_learning",
                      "demo_frames","demo_context","mt5_link","assistant","reflex","experience","oversight","compact","adaptation",
-                     "indicators","council","exit_lab","planning","observatory"):
+                     "indicators","council","exit_lab","planning","observatory","execution"):
             copy(APP/"engine"/(name+".py"),res/"engine"/(name+".py"))
         copy(APP/"terminal/TraceReference.java",res/"terminal/TraceReference.java")
         for source in ("TraceReader.mq5","TraceCalendar.mq5","TraceGuard.mq5","TraceCommon.mqh","TraceGate.mqh","TraceManage.mqh"):

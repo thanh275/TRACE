@@ -17,7 +17,16 @@
     <button data-view="trades"><i data-icon="trade"></i>Giao dịch</button>
     <button data-view="reports"><i data-icon="report"></i>Báo cáo</button>
   </nav>
-  <div class="header-side"><span id="mode" class="badge">Chỉ đọc</span>
+  <div class="header-side">
+    <label class="language">
+      <svg viewBox="0 0 24 24" aria-hidden="true" class="icon"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+      <select id="language" aria-label="Ngôn ngữ">
+        <option value="vi" lang="vi">Tiếng Việt</option><option value="en" lang="en">English</option>
+        <option value="es" lang="es">Español</option><option value="zh-Hans" lang="zh-Hans">简体中文</option>
+        <option value="ja" lang="ja">日本語</option>
+      </select>
+    </label>
+    <span id="mode" class="badge">Chỉ đọc</span>
     <button class="emergency" data-do="emergency" title="Khóa mở mới và yêu cầu đóng đúng các vị thế của AI (⌘⇧.)">
       <i data-icon="stop"></i>Dừng khẩn cấp
     </button></div>
@@ -79,4 +88,5 @@
 <dialog id="panel"><div id="dialogContent"></div></dialog>
 <div id="toast" role="status" hidden></div>
 <script src="app.js"></script>
+<script src="locale.js"></script>
 </body></html>

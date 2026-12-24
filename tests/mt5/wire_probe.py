@@ -187,7 +187,7 @@ class Wire:
         assert x.d["pending"] and x.d["pending"]["side"]==-1
         if multi:
             order_fields=read_bytes(self.case.folder/"intent.tsv",2048).strip().split(b"\t")
-            assert len(order_fields)==(18 if dynamic else 15) and float(order_fields[13])==period and float(order_fields[14])==1.4
+            assert len(order_fields)==(21 if dynamic else 15) and float(order_fields[13])==period and float(order_fields[14])==1.4
             assert x.d["pending"]["profile"]==x.frames.profiles[period]
             paper=json.loads(x.j.db.execute("SELECT payload FROM signals WHERE book='pair' AND status='open'").fetchone()[0])
             assert len(x._rows(x.account,800,period))==800 and x._rows(x.account,800,period)[-1][10]==period

@@ -93,6 +93,27 @@ class TerminalChecks(unittest.TestCase):
         with self.assertRaises(FrameError):
             self.t.ingest(self.j,self.a,g)
 
+    def test_orderless_protective_close_requires_exact_matching_entry(self):
+        session="cc"*16
+        decision="12"*10
+        add_decision(self.j,self.a,dict(id=decision,price=2499,sl=2495,tp=2505,
+            session=session,side=-1,strategy="15"*10,volume=.01,created=NOW-25,state="filled"))
+        opened=["deal",15,779,55,(NOW-19)*1000,0,1,.01,2499,0,0,0,0,3,"DEAL_REASON_EXPERT",decision]
+        closed=["deal",17,0,55,(NOW-10)*1000,1,0,.01,2501,-2,0,0,0,4,"DEAL_REASON_SL","-"]
+        g=dict(self.g,session=session)
+        for index,value in [(3,56),(5,0),(6,1),(7,.02),(13,3),(14,"DEAL_REASON_TP"),(4,(NOW-22)*1000)]:
+            bad=closed.copy()
+            bad[index]=value
+            deals(self.dir,session,[bad,opened])
+            with self.assertRaises(FrameError):
+                self.t.ingest(self.j,self.a,g)
+            self.assertEqual(0,self.j.db.execute("SELECT COUNT(*) FROM fills").fetchone()[0])
+        deals(self.dir,session,[closed,opened])
+        self.assertEqual(self.t.ingest(self.j,self.a,g)["added"],2)
+        self.assertEqual(self.t.ingest(self.j,self.a,g)["added"],0)
+        row=demo_rows(self.j,self.a["source"])[0]
+        self.assertEqual((row["status"],row["origin"],row["net"]),("closed","DEAL_REASON_SL",-2))
+
     def test_older_guard_remains_visible_without_permission_to_open(self):
         from engine.market import decode
         header,rows=decode(self.t.frame("guard"),"guard")

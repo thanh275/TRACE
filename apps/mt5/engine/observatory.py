@@ -129,19 +129,23 @@ def portfolios(rows,cap):
 
 def memory(j,src,m,side,stamp):
     """Point-in-time feedback from missed trades. No narrative, accounts or prices."""
-    sql="""SELECT s.net/s.risk,s.category,e.state FROM shadows s
+    sql="""SELECT s.net/s.risk,s.category,e.state,
+        EXISTS(SELECT 1 FROM outcomes r WHERE r.src=s.src AND r.paper=s.paper AND r.book='demo'
+               AND r.status IN ('rejected','cancelled') AND r.known<? AND r.filled IS NULL)
+        FROM shadows s
         LEFT JOIN trade_checks e ON e.src=s.src AND e.id=s.paper AND e.stage='entry' AND e.updated<?
         WHERE s.src=? AND s.minute=? AND s.side=? AND s.kind='current' AND s.state='closed'
         AND s.known<? AND s.ended<? AND s.known>? AND s.risk>0
         AND NOT EXISTS(SELECT 1 FROM outcomes o WHERE o.src=s.src AND o.paper=s.paper
            AND o.book='demo' AND o.status NOT IN ('rejected','cancelled'))
         ORDER BY s.known DESC,s.id DESC LIMIT 48"""
-    rows=j.db.execute(sql,(stamp,src,m,side,stamp,stamp*1000,stamp-30*DAY))
-    values=[r for r,c,e in rows if (e in ("abstain","expired") or
+    rows=j.db.execute(sql,(stamp*1000,stamp,src,m,side,stamp,stamp*1000,stamp-30*DAY))
+    eligible=[(r,failed) for r,c,e,failed in rows if (failed or e in ("abstain","expired","blocked") or
             e is None and c in ("competing","conflict","position","busy","late","blocked"))
             and r is not None and abs(r)<1000][:24]
+    values=[r for r,_ in eligible]
     if values:
-        return dict(simulated=True,n=len(values),wins=sum(v>0 for v in values),mean_r=round(fmean(values),4),
+        return dict(simulated=True,execution_misses=sum(f for _,f in eligible),n=len(values),wins=sum(v>0 for v in values),mean_r=round(fmean(values),4),
                     worst_r=round(min(values),4))
 
 
@@ -205,7 +209,7 @@ def comparisons(db,src,stamp):
             category=demo
         elif demo:
             continue
-        elif state in ("abstain","expired"):
+        elif state in ("abstain","expired","blocked"):
             category=state
         elif state in ("checking","ready","checked"):
             continue
