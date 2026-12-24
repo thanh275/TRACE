@@ -1,4 +1,20 @@
-# Quy tắc cộng đồng
+# Code of conduct
+
+**English** · [Tiếng Việt](#tiếng-việt)
+
+Treat people with respect, whatever their experience level. Describe behavior others can reproduce, support disagreements with evidence and focus feedback on the proposed change.
+
+Harassment, discrimination, sharing private information, advertising investment services and promising returns are prohibited. Ask permission before sharing someone else’s content.
+
+Use GitHub’s **Report** feature to report violations. Depending on severity, maintainers may hide content, lock discussions or restrict participation. This policy applies to issues, discussions, code reviews and pull requests.
+
+---
+
+## Tiếng Việt
+
+[English ↑](#code-of-conduct)
+
+**Quy tắc cộng đồng**
 
 Tôn trọng người tham gia ở mọi mức kinh nghiệm. Nêu hành vi có thể tái hiện, giải thích bất đồng bằng bằng chứng và góp ý vào thay đổi cụ thể.
 

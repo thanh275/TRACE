@@ -2,9 +2,56 @@
 
 # TRACE
 
-**Phòng nghiên cứu XAUUSD trên macOS.** TRACE đọc báo giá từ MetaTrader 5, thử công thức trên dữ liệu lịch sử và ghi nhận kết quả từng quyết định. Anh có thể theo dõi cả năm khung thời gian và chọn riêng khung được phép gửi lệnh đến tài khoản Demo.
+**English** · [Tiếng Việt](#tiếng-việt)
 
-[English](docs/EN.md) · [Cài đặt](docs/INSTALL.md) · [Cách hoạt động](docs/ARCHITECTURE.md) · [Chẩn đoán](docs/TROUBLESHOOTING.md) · [Thay đổi](CHANGELOG.md) · [Apache 2.0](LICENSE)
+**TRACE is a macOS research workspace for XAUUSD.** It reads quotes from MetaTrader 5, tests strategies against historical data and records the outcome of each decision. The interface is in Vietnamese. You can monitor all five timeframes and choose which ones may send orders to a Demo account.
+
+[Setup in English](docs/EN.md) · [Installation](docs/INSTALL.md) · [Architecture](docs/ARCHITECTURE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Changelog](CHANGELOG.md) · [Apache 2.0](LICENSE)
+
+> **Demo only.** Build 2315 supports XAUUSD on USD-denominated Exness MT5 Demo accounts. Direct learning is available only on Exness-MT5Trial14. Simulations and Demo results do not predict future returns. External AI services may charge for usage.
+
+![AI activity dashboard in an isolated test session](docs/images/activity.png)
+
+*Each timeframe has its own status. Demo order entry is off in this test session.*
+
+## Quick start
+
+Use an Apple Silicon Mac running macOS 13 or later with Xcode Command Line Tools, Node.js and [MT5 for Mac](https://www.metatrader5.com/en/terminal/help/start_advanced/install_mac). Open MT5 and sign in to a dedicated Demo account. Then run the following commands in Terminal.
+
+```sh
+git clone https://github.com/thanh27592/TRACE.git
+cd TRACE
+./TRACE.command
+```
+
+On first launch, TRACE builds the app and runs its tests. Follow the [MT5 setup guide](docs/EN.md#quick-start) to check services, data and AI before enabling Demo orders. Never run two instances of TRACE against the same account at the same time.
+
+## Choose what each timeframe can do
+
+| Task | Research only | Demo approved |
+| --- | --- | --- |
+| Read ticks and build M1, M5, M15, M30 and H1 bars | Yes | Yes |
+| Analyze signals, test formulas and simulate trades | When AI and data are available | Same as research |
+| Send new orders through TraceGuard | Off | Only on approved timeframes after all checks pass |
+| Record outcomes | Simulation ledger | Demo fills recorded separately |
+
+Run **Ollama** locally, sign in to **ChatGPT**, or use an **OpenAI, Claude, DeepSeek or Gemini** API key. [Compare provider options and costs in Vietnamese](docs/INSTALL.md#chọn-ai).
+
+## For developers
+
+The current app lives in [apps/mt5](apps/mt5). The [architecture guide](docs/ARCHITECTURE.md) describes the current app and earlier research code. Before submitting changes, read the [contribution guide](CONTRIBUTING.md), [security policy](SECURITY.md) and [code of conduct](CODE_OF_CONDUCT.md).
+
+TRACE source code is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for third-party acknowledgments. The repository excludes account data, private market history, AI models and MT5 software.
+
+---
+
+## Tiếng Việt
+
+[English ↑](#trace)
+
+**Phòng nghiên cứu XAUUSD trên macOS.** Giao diện TRACE dùng tiếng Việt. TRACE đọc báo giá từ MetaTrader 5, thử công thức trên dữ liệu lịch sử và ghi nhận kết quả từng quyết định. Bạn có thể theo dõi cả năm khung thời gian và chọn riêng khung được phép gửi lệnh đến tài khoản Demo.
+
+[Cài đặt](docs/INSTALL.md) · [Cách hoạt động](docs/ARCHITECTURE.md) · [Chẩn đoán](docs/TROUBLESHOOTING.md) · [Thay đổi](CHANGELOG.md) · [Apache 2.0](LICENSE)
 
 > **Chỉ dùng tiền ảo.** Bản 2315 hỗ trợ XAUUSD trên Exness MT5 Demo USD. Chế độ học trực tiếp giới hạn ở Exness-MT5Trial14. Kết quả mô phỏng và Demo không dự báo lợi nhuận. Dịch vụ AI bên ngoài có thể phát sinh chi phí.
 
@@ -12,9 +59,9 @@
 
 *Ảnh từ bản kiểm thử cách ly. Mỗi khung có trạng thái riêng. Ô Vào lệnh Demo đang tắt.*
 
-## Bắt đầu
+### Bắt đầu
 
-Chuẩn bị Mac Apple Silicon chạy macOS 13 trở lên, Xcode Command Line Tools, Node.js và [MT5 cho Mac](https://www.metatrader5.com/en/terminal/help/start_advanced/install_mac). Mở MT5 một lần và đăng nhập tài khoản Demo. Sau đó chạy trong Terminal
+Chuẩn bị Mac Apple Silicon chạy macOS 13 trở lên, Xcode Command Line Tools, Node.js và [MT5 cho Mac](https://www.metatrader5.com/en/terminal/help/start_advanced/install_mac). Mở MT5 một lần và đăng nhập tài khoản Demo. Sau đó chạy các lệnh sau trong Terminal.
 
 ```sh
 git clone https://github.com/thanh27592/TRACE.git
@@ -24,7 +71,7 @@ cd TRACE
 
 Lần đầu TRACE dựng ứng dụng và chạy kiểm thử. Làm theo [hướng dẫn MT5](docs/INSTALL.md) để kiểm tra dịch vụ, dữ liệu và AI trước khi cho phép giao dịch. Không dùng cùng một tài khoản để chạy đồng thời hai bản TRACE.
 
-## Chọn phạm vi hoạt động
+### Chọn phạm vi hoạt động
 
 | Tác vụ | Khi chỉ nghiên cứu | Khi đã duyệt Demo |
 | --- | --- | --- |
@@ -35,8 +82,8 @@ Lần đầu TRACE dựng ứng dụng và chạy kiểm thử. Làm theo [hư�
 
 Có thể chạy **Ollama** trên máy, đăng nhập **ChatGPT** hoặc dùng khóa API của **OpenAI, Claude, DeepSeek, Gemini**. [So sánh cách kết nối và chi phí](docs/INSTALL.md#chọn-ai).
 
-## Dành cho người phát triển
+### Dành cho người phát triển
 
-Mã đang dùng nằm trong [apps/mt5](apps/mt5). Xem [kiến trúc](docs/ARCHITECTURE.md) để phân biệt ứng dụng hiện tại và mã nghiên cứu trước đây. Đọc [cách kiểm thử và đóng góp](CONTRIBUTING.md), [bảo mật](SECURITY.md) và [quy tắc cộng đồng](CODE_OF_CONDUCT.md) trước khi gửi thay đổi.
+Mã đang dùng nằm trong [apps/mt5](apps/mt5). Xem [kiến trúc](docs/ARCHITECTURE.md) để phân biệt ứng dụng hiện tại và mã nghiên cứu trước đây. Đọc [cách kiểm thử và đóng góp](CONTRIBUTING.md#tiếng-việt), [bảo mật](SECURITY.md#tiếng-việt) và [quy tắc cộng đồng](CODE_OF_CONDUCT.md#tiếng-việt) trước khi gửi thay đổi.
 
 Mã nguồn TRACE dùng [Apache License 2.0](LICENSE). [NOTICE](NOTICE) ghi nhận thành phần bên thứ ba. Kho mã không kèm dữ liệu tài khoản, lịch sử thị trường riêng, mô hình AI hay phần mềm MT5.

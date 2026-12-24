@@ -1,6 +1,6 @@
 # TRACE for macOS
 
-[Tiếng Việt](../README.md) · [Architecture](ARCHITECTURE.md) · [Contributing](../CONTRIBUTING.md)
+[Tiếng Việt](../README.md#tiếng-việt) · [Architecture](ARCHITECTURE.md) · [Contributing](../CONTRIBUTING.md)
 
 TRACE is a Vietnamese-language research workspace for XAUUSD. It reads MetaTrader 5 quotes, groups closed minute bars into five timeframes, evaluates ideas and records simulated trades separately from broker Demo fills. Disabling Demo on a timeframe leaves its research and paper trading available.
 
