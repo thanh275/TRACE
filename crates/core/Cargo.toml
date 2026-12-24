@@ -1,0 +1,12 @@
+[package]
+name="trace-core"
+version="0.2.0"
+edition="2021"
+[dependencies]
+trace-domain = { path="../domain" }
+serde_json="1"
+libc="0.2"
+crc32fast="1"
+
+[features]
+fault-injection=[]

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'">
+<title>TRACE</title>
+<link rel="stylesheet" href="style.css">
+</head><body>
+<header>
+  <div class="brand"><svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
+    <rect x="1" y="1" width="34" height="34" rx="11" fill="#006b59"/>
+    <path d="M8 12Q8 10 10 10H28L25 15H8Z" fill="#edfff5"/>
+    <path d="M15 17H21L17 27H11Z" fill="#a9efd2"/>
+  </svg>TRACE</div>
+  <nav aria-label="Khu vực">
+    <button data-view="activity" class="selected"><i data-icon="activity"></i>Hoạt động AI</button>
+    <button data-view="trades"><i data-icon="trade"></i>Giao dịch</button>
+    <button data-view="reports"><i data-icon="report"></i>Báo cáo</button>
+  </nav>
+  <div class="header-side"><span id="mode" class="badge">Chỉ đọc</span>
+    <button class="emergency" data-do="emergency" title="Khóa mở mới và yêu cầu đóng đúng các vị thế của AI (⌘⇧.)">
+      <i data-icon="stop"></i>Dừng khẩn cấp
+    </button></div>
+</header>
+<div id="alert" role="status" hidden></div>
+<main id="workspace">
+<section id="activity" class="view">
+  <div class="workspace-left scroll">
+    <div class="page-top"><h1>Hoạt động AI</h1><button class="bare" data-do="settings"><i data-icon="sliders"></i>Điều khiển</button></div>
+    <div id="controlbar" class="panel" aria-label="Điều khiển nhanh">
+      <button id="runAI" data-do="runAI" disabled>Đang kiểm tra…</button>
+      <label class="row" for="frame"><span>Khung</span><select id="frame" aria-label="Khung phân tích và giao dịch" disabled>
+        <option value="1">M1</option><option value="5">M5</option><option value="15">M15</option>
+        <option value="30">M30</option><option value="60">H1</option>
+      </select></label>
+      <button data-do="profile" title="Cài đặt khung, RR, TP/SL và trần lỗ"><i data-icon="sliders"></i>Cài đặt</button>
+      <label class="demo-option" title="Bỏ tích để chỉ quan sát. Bật lần đầu cần duyệt các điều kiện Demo.">
+        <input id="tradeToggle" type="checkbox" disabled> Vào lệnh Demo
+      </label>
+    </div>
+    <div id="frameStrip" class="frame-strip" role="group" aria-label="Năm khung quan sát. Vuốt ngang hoặc dùng phím mũi tên để chuyển khung."></div>
+    <div id="summary" class="panel" tabindex="0" aria-label="Khung quan sát, vuốt để chuyển"></div>
+    <div id="tasklist"></div>
+    <div class="section-heading"><h2>Nhật ký hoạt động</h2>
+      <select id="filter" aria-label="Lọc nhật ký"><option value="all">Tất cả</option><option value="study">Nghiên cứu</option><option value="risk">Cảnh báo</option></select>
+    </div>
+    <div id="timeline"></div>
+  </div>
+  <aside class="chat panel">
+    <div class="chat-top">
+      <div class="bot-mark"><i data-icon="spark"></i></div>
+      <div><h2 id="chatTitle">Trò chuyện với AI</h2><small id="model">Đang kiểm tra mô hình</small></div>
+      <button class="icon-btn" data-do="memory" title="Tìm và quản lý trí nhớ hội thoại" aria-label="Quản lý trí nhớ"><i data-icon="history"></i></button>
+      <button class="bare" data-do="foldChat" id="foldChat" aria-expanded="true" aria-controls="messages composer" title="Thu gọn chat và xem ngữ cảnh từng luồng"><i data-icon="collapse"></i>Thu gọn</button>
+    </div>
+    <div class="meterbar">
+      <button data-do="usage" id="tokens" class="link" title="Chi tiết sử dụng và đặt lại bộ đếm">Token</button>
+      <button data-do="providers" class="bare" title="Chọn Ollama, DeepSeek hoặc ChatGPT"><i data-icon="chip"></i>Chọn AI</button>
+    </div>
+    <section class="scroll" id="contextPanel" aria-label="Ngữ cảnh đang giữ" hidden></section>
+    <div class="scroll" id="messages" aria-live="polite"></div>
+    <div class="compose" id="composer">
+      <div class="switch" id="inputMode">
+        <button data-mode="ask" class="selected"><i data-icon="message"></i>Hỏi AI</button>
+        <button data-mode="task"><i data-icon="flask"></i>Giao nghiên cứu</button>
+      </div>
+      <div class="editor">
+        <textarea rows="3" id="prompt" maxlength="1500" placeholder="Hỏi AI hoặc yêu cầu điều chỉnh Demo…" aria-label="Nội dung cho AI"></textarea>
+        <div class="line"><button class="link" data-do="chatHelp" type="button">Lệnh chat</button><small>Shift Enter xuống dòng</small>
+          <button class="send" data-do="send" aria-label="Gửi" disabled><i data-icon="up"></i></button>
+        </div>
+      </div>
+    </div>
+  </aside>
+</section>
+<section id="trades" class="view scroll" hidden></section>
+<section id="reports" class="view scroll" hidden></section>
+</main>
+<dialog id="panel"><div id="dialogContent"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="app.js"></script>
+</body></html>

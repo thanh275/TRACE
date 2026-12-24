@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>TRACE · Kiểm thử Binance Spot</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#182839;background:#f4f6f6;line-height:1.5;font-size:15px}
+body{margin:0}main{max-width:1380px;margin:auto;padding:30px 4vw 55px}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border-bottom:1px solid #cfd7d9;padding-bottom:16px}
+strong{letter-spacing:.22em;color:#006a60}h1{font-size:clamp(23px,3vw,39px);letter-spacing:-.035em;margin:24px 0 5px}
+p,summary{color:#435566;margin:6px 0 18px}button,summary,input,label{cursor:pointer}
+button{border:1px solid #006b61;border-radius:7px;padding:9px 14px;font:inherit;font-weight:600;color:#006b61;background:white}
+button:last-child{background:#006b61;color:white}button:disabled{opacity:.5}
+details{margin:20px 0}summary{font-weight:600}#choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;font-size:14px}
+input{accent-color:#006b61}#preview{overflow:auto;max-height:70vh;border-radius:10px;border:1px solid #d3dcdf;background:white}
+table{width:100%;border-spacing:0;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{padding:11px 15px;border-bottom:1px solid #e5eaec;text-align:right;min-width:120px;max-width:240px;overflow-wrap:anywhere}
+thead th{background:#152e41;color:white;position:sticky;top:0;z-index:2}
+th:first-child{text-align:left;min-width:156px;position:sticky;left:0}
+thead th:first-child{z-index:3}tbody th{background:#eef3f5;font-weight:550;color:#34495a}
+tr:nth-child(even) td{background:#fafcfc}tr:hover td{background:#e2f5f1}
+td.good{color:#006b61;font-weight:650}td.warn{color:#9e460c;font-weight:650}small{color:#536478}
+footer{margin-top:22px;max-width:950px}footer p{font-size:14px}
+@media print{#preview{overflow:visible;max-height:none}details,button{display:none}td,th,th:first-child{position:static;min-width:0;font-size:9px;padding:4px}}
+</style>
+<main>
+<header><strong>TRACE　/　M3</strong><div><button id="json">Xuất JSON</button> <button id="html">Xuất HTML</button></div></header>
+<h1>BTCUSDT · Binance Spot</h1>
+<p>Mỗi cột là một lượt trên Mac. Chỉ số trực tiếp và số liệu bù được tách riêng. Bảng chỉ chứa kết quả kiểm tra kỹ thuật.</p>
+<details><summary id="selector">Chọn trường để xem và xuất</summary><div id="choices"></div></details>
+<section id="preview" aria-label="Xem trước"></section>
+<footer><p>Dấu — nghĩa là không có số đo hoặc không áp dụng. Đọc số 0 theo kênh đã chọn. Các mốc tính từ lúc bắt đầu mở luồng. Thời gian phục hồi gồm cả 2 giây chủ động ngắt.</p>
+<p>Chỉ đối chiếu Bid/Ask với đầu sổ khi cùng ID cập nhật. So giao dịch với tối đa 500 bản ghi REST gần nhất. Dữ liệu bù không thay đổi tổng trực tiếp. Mã OK phản ánh điều kiện của từng bản thử. Bản 1 có thể nối lại thành công nhưng vẫn thiếu giao dịch.</p>
+<p>p50, p95 và p99 là cận trên nhóm thời gian xử lý sự kiện trong Rust. Chưa đo thời gian mạng, ghi đĩa hoặc vẽ. Các lượt khác thời lượng và thời điểm nên không thể dùng tổng số bản tin để xếp hạng hiệu năng.</p>
+<small>TRACE · Báo cáo cục bộ · Không truy vấn mạng</small></footer>
+</main>
+<script>
+'use strict';
+const source=@@RECORDS@@, fields=@@FIELDS@@;
+const el=id=>document.getElementById(id);
+const inputs={};
+function add(parent,tag,text){
+ const node=document.createElement(tag); node.textContent=text; parent.append(node); return node;
+}
+for(const [key,name] of Object.entries(fields)){
+ const label=add(el('choices'),'label','');
+ const box=add(label,'input','');box.type='checkbox';box.checked=true;box.onchange=update;
+ label.append(' '+name);inputs[key]=box;
+}
+function chosen(){
+ const keys=Object.keys(inputs).filter(k=>inputs[k].checked);
+ return {...source,runs:source.runs.map(r=>Object.fromEntries(keys.map(k=>[k,r[k]])))};
+}
+function display(x){
+ if(x===null)return '—';
+ if(Array.isArray(x))return x.length?x.map(display).join(' / '):'—';
+ if(typeof x==='number')return x.toLocaleString('vi-VN');
+ return x.replace(/^btcusdt@/,'').replace(/(\d{4}-\d\d-\d\d)T(\d\d:\d\d:\d\d)Z$/,'$1 $2');
+}
+function update(){
+ const data=chosen(),keys=Object.keys(data.runs[0]);
+ el('selector').textContent='Chọn trường để xem và xuất · '+keys.length+' / '+Object.keys(fields).length;
+ el('json').disabled=el('html').disabled=!keys.length;
+ el('preview').replaceChildren();
+ if(!keys.length){add(el('preview'),'p','Chọn ít nhất một trường.');return}
+ const table=add(el('preview'),'table',''),head=add(add(table,'thead',''),'tr','');
+ add(head,'th','Chỉ số');data.runs.forEach((_,i)=>add(head,'th','Lượt '+(i+1)));
+ const body=add(table,'tbody','');
+ for(const key of keys){
+   const row=add(body,'tr','');add(row,'th',fields[key]);
+   data.runs.forEach(run=>{
+     const td=add(row,'td',display(run[key]));
+     if(key==='assessment')td.className=run[key].startsWith('Đạt')||run[key].startsWith('Đủ')?'good':'warn';
+     if(['invalid','remaining','mismatch','gaps'].includes(key)&&run[key])td.className='warn';
+   })
+ }
+}
+function save(kind){
+ const html=kind==='html';
+ let result=JSON.stringify(chosen(),null,2);
+ if(html){
+    const clone=document.documentElement.cloneNode(true);
+    clone.querySelectorAll('script,details,header div').forEach(n=>n.remove());
+    result='<!doctype html>'+clone.outerHTML;
+ }
+ const blob=new Blob([result],{type:html?'text/html;charset=utf-8':'application/json'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='TRACE_M3_chon.'+kind;
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+}
+el('json').onclick=()=>save('json');el('html').onclick=()=>save('html');update();
+</script></html>

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="title desc">
+  <title id="title">TRACE · XAUUSD research for macOS</title>
+  <desc id="desc">The TRACE monogram and five timeframes with a stylized price series. Demo only.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2=".35"><stop stop-color="#0c2028"/><stop offset="1" stop-color="#093d3c"/></linearGradient>
+    <linearGradient id="fade" x2="0" y2="1"><stop stop-color="#44dfb1" stop-opacity=".34"/><stop offset="1" stop-color="#44dfb1" stop-opacity="0"/></linearGradient>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="#92d9ce" stroke-opacity=".12"/></pattern>
+    <path id="trace" d="M614 214L653 201 680 221 722 182 751 194 779 142 808 153 844 104 874 132 903 119 943 167 970 148 990 163 1038 97 1070 113 1102 67 1130 98 1160 88 1200 124 1242 95 1280 116"/>
+    <path id="candle" d="M0-35V33M-5-15H5V18H-5Z" stroke-width="2"/>
+  </defs>
+  <rect width="1280" height="320" rx="22" fill="url(#bg)"/>
+  <path d="M590 24H1260V290H590Z" fill="url(#grid)"/>
+  <path d="M614 214L653 201 680 221 722 182 751 194 779 142 808 153 844 104 874 132 903 119 943 167 970 148 990 163 1038 97 1070 113 1102 67 1130 98 1160 88 1200 124 1242 95 1280 116V280H614Z" fill="url(#fade)"/>
+  <use href="#trace" fill="none" stroke="#76e9c7" stroke-width="3" stroke-linejoin="round"/>
+  <g fill="#75e5bf" stroke="#75e5bf" opacity=".7">
+    <use href="#candle" x="722" y="182"/><use href="#candle" x="779" y="142"/><use href="#candle" x="844" y="104"/><use href="#candle" x="1038" y="97"/><use href="#candle" x="1102" y="67"/>
+  </g>
+  <g fill="#f7c883" stroke="#f7c883"><use href="#candle" x="943" y="167"/><use href="#candle" x="1200" y="124"/></g>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+    <rect x="64" y="64" width="94" height="94" rx="26" fill="#087961"/>
+    <path d="M84 88H144L136 102H84Z" fill="#fff"/><path d="M105 108H123L111 138H93Z" fill="#92f1d0"/>
+    <text x="181" y="143" font-size="86" font-weight="700" letter-spacing="8" fill="white">TRACE</text>
+    <text x="65" y="218" fill="#e3f1ee" font-size="33" font-weight="500">XAUUSD research for macOS</text>
+    <text x="67" y="262" fill="#84d9bf" font-size="19" letter-spacing="3">LOCAL AI   /   SIMULATION   /   MT5 DEMO</text>
+    <text x="898" y="269" font-family="monospace" fill="#bdddd6" font-size="20" letter-spacing="2">M1 · M5 · M15 · M30 · H1</text>
+  </g>
+</svg>

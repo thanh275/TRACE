@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "description": "Dữ liệu giả lập để kiểm tra R15. Hai phiên độc lập, không mở mạng. Số thập phân biểu diễn bằng chuỗi.",
+  "network": false,
+  "origin_utc": "2026-12-18T10:00:00.000Z",
+  "time_unit": "ms",
+  "cases": [
+    {
+      "id": "Q",
+      "scope": {
+        "source": "SIM_QUOTE",
+        "symbol": "XAUUSD",
+        "stream": "bid_ask"
+      },
+      "columns": [
+        "id",
+        "symbol",
+        "event_ms",
+        "known_ms",
+        "bid",
+        "ask"
+      ],
+      "rows": [
+        ["q1","XAUUSD",0,20,"100.00","100.20"],
+        ["q2","XAUUSD",250,260,"100.40","100.60"],
+        ["q2","XAUUSD",250,280,"100.40","100.60"],
+        ["q3","XAUUSD",450,480,"99.80","100.00"],
+        ["x1","EURUSD",500,510,"1.01","1.03"],
+        ["q4","XAUUSD",900,920,"100.10","100.30"],
+        ["q5","XAUUSD",1000,1020,"100.20","100.40"],
+        ["q6","XAUUSD",990,1110,"100.60","100.80"]
+      ],
+      "expected": {
+        "accepted_unique": 6,
+        "duplicate": 1,
+        "excluded": 1,
+        "mid_ohlc_0_to_999_at_1000": [
+          "100.10",
+          "100.50",
+          "99.90",
+          "100.20"
+        ],
+        "mid_ohlc_0_to_999_at_1200": [
+          "100.10",
+          "100.70",
+          "99.90",
+          "100.70"
+        ],
+        "first_mid_next_second": "100.30",
+        "taker_buy": null,
+        "taker_sell": null
+      }
+    },
+    {
+      "id": "T",
+      "scope": {
+        "source": "SIM_SPOT",
+        "symbol": "BTCUSDT",
+        "stream": "trade"
+      },
+      "columns": [
+        "id",
+        "symbol",
+        "event_ms",
+        "known_ms",
+        "price_usdt",
+        "quantity_btc",
+        "buyer_is_maker"
+      ],
+      "rows": [
+        ["t1","BTCUSDT",100,110,"50000.00","0.020",false],
+        ["t2","BTCUSDT",200,210,"50001.00","0.007",true],
+        ["t2","BTCUSDT",200,220,"50001.00","0.007",true],
+        ["t3","BTCUSDT",300,310,"50002.00","0.003",false]
+      ],
+      "expected": {
+        "accepted_unique": 3,
+        "duplicate": 1,
+        "excluded": 0,
+        "taker_buy_btc": "0.023",
+        "taker_sell_btc": "0.007",
+        "total_btc": "0.030",
+        "delta_btc": "0.016"
+      }
+    }
+  ]
+}

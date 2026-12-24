@@ -1,0 +1,30 @@
+name: Source checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate UI and launcher syntax
+        run: |
+          node --check apps/mt5/ui/app.js
+          for file in TRACE.command scripts/build-mt5.sh scripts/verify-mt5.sh; do
+            /bin/bash -n "$file"
+          done
+      - name: Check local provisioning and quote handling with fixtures
+        run: /usr/bin/python3 -ISB tests/mt5/run.py 2314
+      - name: Exercise the independent Demo gate
+        run: |
+          xcrun clang++ -std=c++17 -Wall -Werror -O2 tests/mt5/gate.cpp -o "$RUNNER_TEMP/gate"
+          "$RUNNER_TEMP/gate"
