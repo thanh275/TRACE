@@ -29,6 +29,8 @@ jobs:
         run: /usr/bin/python3 -ISB tests/mt5/run.py 2317
       - name: Check read-only MT5 login switches
         run: /usr/bin/python3 -ISB tests/mt5/run.py 2320
+      - name: Check recognition and exclusion of manual exits
+        run: /usr/bin/python3 -ISB tests/mt5/run.py 2321
       - name: Exercise the independent Demo gate
         run: |
           clang++ -std=c++17 -Wall -Werror -O2 tests/mt5/gate.cpp -o "$RUNNER_TEMP/gate"

@@ -64,7 +64,7 @@ def valid_caps(caps):
 def trace_book(a,g):
     """Scope tickets only. Equity, balance, margin and risk limits stay account-wide."""
     from .demo_learning import allowed
-    if not allowed(a) or a.get("margin_mode")!="hedging" or (g and g.get("revision")!="23.18"):
+    if not allowed(a) or a.get("margin_mode")!="hedging" or (g and g.get("revision") not in ("23.18","23.21")):
         return a
     # A missing Guard still blocks execution. Independent tickets are not evidence
     # of TRACE exposure during the interruption.
@@ -85,7 +85,7 @@ def _closing(control,a,g):
     A tail from the Reader may be classified as settling only against the exact
     filled intent. It is never inserted into the Guard's list of owned tickets.
     """
-    from .terminal import demo_rows
+    from .terminal import demo_rows,manual_exit
     d=control.data
     pending=d.get("settling")
     key=g.get("decision")
@@ -101,7 +101,7 @@ def _closing(control,a,g):
         return False
     if not pending and not a["positions"] and key==d.get("settled"):
         return False
-    rows=demo_rows(control.j,d["source"],ids=[key])
+    rows=demo_rows(control.j,d["source"],ids=[key],audit=True)
     if not rows or rows[0]["session"]!=d["session"] or rows[0]["position"]!=g["position"]:
         if pending or d["exposure"] and not a["positions"]:
             control.lock("ambiguous")
@@ -112,7 +112,7 @@ def _closing(control,a,g):
     if (not opens or row["state"]!=g["result"] or row["status"]=="unknown" or
             any(v["order"]!=g["order"] or v["side"]!=side or v["id"] not in ("-",key)
                 for v in opens) or any(v["entry"]!=0 and (v["entry"]!=1 or v["side"]==side or
-                v.get("origin") not in ("DEAL_REASON_EXPERT","DEAL_REASON_TP","DEAL_REASON_SL","DEAL_REASON_SO"))
+                (not manual_exit(v) and v.get("origin") not in ("DEAL_REASON_EXPERT","DEAL_REASON_TP","DEAL_REASON_SL","DEAL_REASON_SO")))
                 for v in row["fills"])):
         control.lock("ambiguous")
         return False

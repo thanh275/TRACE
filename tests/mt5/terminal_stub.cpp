@@ -18,8 +18,11 @@ using uchar=unsigned char;
 using ulong=unsigned long;
 using ENUM_DAY_OF_WEEK=int;
 using ENUM_DEAL_REASON=int;
-enum {DEAL_REASON_SL=4,DEAL_REASON_TP=5,DEAL_REASON_SO=6};
+enum {DEAL_REASON_CLIENT=0,DEAL_REASON_MOBILE=1,DEAL_REASON_WEB=2,DEAL_REASON_SL=4,DEAL_REASON_TP=5,DEAL_REASON_SO=6};
 string EnumToString(int x){
+    if(x==DEAL_REASON_CLIENT)return "DEAL_REASON_CLIENT";
+    if(x==DEAL_REASON_MOBILE)return "DEAL_REASON_MOBILE";
+    if(x==DEAL_REASON_WEB)return "DEAL_REASON_WEB";
     if(x==DEAL_REASON_SL)return "DEAL_REASON_SL";
     if(x==DEAL_REASON_TP)return "DEAL_REASON_TP";
     return "DEAL_REASON_EXPERT";
@@ -38,7 +41,7 @@ DEAL_COMMENT,DEAL_COMMISSION,DEAL_ENTRY,DEAL_FEE,DEAL_MAGIC,DEAL_ORDER,DEAL_POSI
 DEAL_PROFIT,DEAL_REASON,DEAL_SWAP,DEAL_SYMBOL,DEAL_TIME_MSC,DEAL_TYPE,DEAL_TYPE_COMMISSION,
 DEAL_TYPE_COMMISSION_DAILY,DEAL_TYPE_COMMISSION_MONTHLY,DEAL_VOLUME,
 POSITION_IDENTIFIER,POSITION_MAGIC,POSITION_SL,POSITION_TP,POSITION_SYMBOL,POSITION_TYPE,POSITION_VOLUME,
-ORDER_POSITION_ID,ORDER_REASON,ORDER_REASON_SL,ORDER_REASON_TP,ORDER_REASON_SO,ORDER_TYPE,ORDER_COMMENT,ORDER_SYMBOL,ORDER_MAGIC,ORDER_TYPE_BUY,ORDER_TYPE_SELL,ORDER_TYPE_BUY_LIMIT,
+ORDER_POSITION_ID,ORDER_REASON,ORDER_REASON_CLIENT,ORDER_REASON_WEB,ORDER_REASON_MOBILE,ORDER_REASON_SL,ORDER_REASON_TP,ORDER_REASON_SO,ORDER_TYPE,ORDER_COMMENT,ORDER_SYMBOL,ORDER_MAGIC,ORDER_TYPE_BUY,ORDER_TYPE_SELL,ORDER_TYPE_BUY_LIMIT,
 ORDER_TYPE_SELL_STOP_LIMIT,ORDER_STATE,ORDER_STATE_FILLED,ORDER_STATE_CANCELED,ORDER_STATE_REJECTED,ORDER_STATE_EXPIRED,
 TRADE_ACTION_DEAL,TRADE_ACTION_SLTP,TRADE_ACTION_REMOVE,TRADE_RETCODE_CLIENT_DISABLES_AT,TRADE_RETCODE_DONE,TRADE_RETCODE_DONE_PARTIAL,
 TRADE_RETCODE_INVALID,TRADE_RETCODE_INVALID_FILL,TRADE_RETCODE_INVALID_PRICE,TRADE_RETCODE_INVALID_STOPS,
@@ -203,7 +206,9 @@ long HistoryDealGetInteger(ulong ticket,int key){
     if(key==DEAL_ENTRY)return d.position>0?DEAL_ENTRY_OUT:DEAL_ENTRY_IN;
     if(key==DEAL_ORDER)return d.order;
     if(key==DEAL_POSITION_ID)return d.comment=="outside"?999:500;
-    if(key==DEAL_REASON && d.position && scenario.find("learn_book")==0)return DEAL_REASON_SL;
+    if(key==DEAL_REASON && d.position && scenario=="learn_book_sl")return DEAL_REASON_SL;
+    if(key==DEAL_REASON && d.position && scenario=="learn_book_hand")return DEAL_REASON_MOBILE;
+    if(key==DEAL_REASON)return 3;
     if(key==DEAL_MAGIC)return d.magic;
     return 0;
 }
@@ -236,6 +241,10 @@ bool OrderSelect(ulong order){return order==201 && pendingServer;}
 ulong OrderGetTicket(int){return stopOrder?202:independent?999:pendingServer?201:0;}
 long OrderGetInteger(int k){
     if(k==ORDER_POSITION_ID && stopOrder)return 500;
+    if(stopOrder && scenario=="learn_book_hand"){
+        if(k==ORDER_REASON)return ORDER_REASON_MOBILE;
+        if(k==ORDER_MAGIC)return 0;
+    }
     if(k==ORDER_REASON && stopOrder)return ORDER_REASON_SL;
     if(k==ORDER_TYPE)return stopOrder?ORDER_TYPE_SELL:ORDER_TYPE_BUY_LIMIT;
     if(k==ORDER_MAGIC && independent)return 0;
@@ -509,18 +518,30 @@ int main(int argc,char **argv){
         }
         return 0;
     }
-    if(scenario=="learn_book_sl"){
+    if(scenario=="learn_book_sl" || scenario=="learn_book_hand" || scenario=="learn_book_expert"){
+        bool hand=scenario=="learn_book_hand";
         OnTimer();assert(positionID==500 && !unverified);
         stopOrder=true;OnTimer();
         assert(lockReason=="ok" && !foreign && !cancels && !sentCloses);
         auto stop=deals[0];stop.type=ORDER_TYPE_SELL;stop.magic=0;stop.position=501;stop.order=202;
         stop.comment="sl";deals.push_back(stop);times.push_back(++clockSeconds);
-        heldLots=0;forceHistory=true;OnTimer();assert(lockReason=="ok" && exposed);
+        heldLots=0;forceHistory=true;OnTimer();
+        if(scenario=="learn_book_expert"){assert(lockReason=="foreign");return 0;}
+        assert(lockReason=="ok" && exposed);
         stopOrder=false;OnTimer();assert(!exposed && lockReason=="ok");
         Block("foreign");Persist();
         clockSeconds++;
         put("run",to_string(clockSeconds)+"\tpause\t"+model+"\t1");
         string auth=evidence+"\t"+id+"\t500\t"+to_string(boot)+"\t"+to_string(continuousSince)+"\t"+to_string(lastDeal)+"\t";
+        if(hand){
+            put("protect",auth+to_string(clockSeconds)+"\t10000\t"+to_string(dayKey)+"\tsettled-protection");
+            OnTimer();assert(lockReason=="foreign");
+            put("manual",auth+to_string(clockSeconds)+"\t10000\t"+to_string(dayKey)+"\tsettled-manual");
+            OnTimer();assert(lockReason=="ok" && paused && !sentCloses && sentBuys==1);
+            positionID=0;forceHistory=true;
+            assert(Reconcile() && filesystem.at(TRACE_DIR+"deals.tsv").find("DEAL_REASON_MOBILE")!=string::npos);
+            return 0;
+        }
         put("protect",auth+to_string(clockSeconds-10)+"\t10000\t"+to_string(dayKey)+"\tsettled-protection");
         OnTimer();assert(lockReason=="foreign");
         put("protect",auth+to_string(clockSeconds)+"\t10000\t"+to_string(dayKey)+"\tsettled-protection");

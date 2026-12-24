@@ -48,7 +48,7 @@ REJECTIONS={
 }
 
 
-ADAPTIVE_REVISIONS=("23.16","23.17","23.18")
+ADAPTIVE_REVISIONS=("23.16","23.17","23.18","23.21")
 
 
 def response_details(g,plan):
@@ -301,6 +301,7 @@ class Terminal(Bridge):
         seen=set()
         updated=set()
         protective=set()
+        manual=set()
         with j.db:
             for r in rows:
                 require(len(r) in (15,16) and r[0]=="deal" and token(r[-1],20,True))
@@ -312,6 +313,9 @@ class Terminal(Bridge):
                     fill["origin"]=r[14]
                 require(fill["entry"] in (0,1,2,3) and fill["side"] in (0,1) and
                         min(fill[k] for k in ("volume","price","deal","position"))>0)
+                if fill["entry"] and (fill["reason"] in MANUAL_REASONS or fill.get("origin") in MANUAL_REASONS.values()):
+                    require(g.get("revision")=="23.21" and manual_exit(fill))
+                    manual.add(fill["position"])
                 if fill["order"]==0:
                     # A broker-side stop can carry a deal ticket but no order ticket.
                     require(fill["entry"]==1 and fill["id"]=="-" and
@@ -335,14 +339,22 @@ class Terminal(Bridge):
             for deal,payload in j.db.execute("SELECT deal,payload FROM fills WHERE src=? AND t>=?",(src,begin*1000)):
                 if deal not in seen and json.loads(payload)["session"]==g["session"]:
                     raise FillConflict("Lịch sử mới thiếu lần khớp đã ghi. Cần đối chiếu.")
-            if protective:
-                verify_protective_exits(j,src,g["session"],protective)
+            if protective or manual:
+                verify_protective_exits(j,src,g["session"],protective|manual,manual)
             ledger.fills_changed(j,src,updated)
         self._verified=signature
         return dict(added=added,observed=observed)
 
 
-def verify_protective_exits(j,src,session,positions):
+MANUAL_REASONS={0:"DEAL_REASON_CLIENT",1:"DEAL_REASON_MOBILE",2:"DEAL_REASON_WEB"}
+
+
+def manual_exit(f):
+    return (f["entry"]==1 and f["order"]>0 and f["id"]=="-" and
+            f["reason"] in MANUAL_REASONS and MANUAL_REASONS[f["reason"]]==f.get("origin"))
+
+
+def verify_protective_exits(j,src,session,positions,manual=()):
     """Check the whole position after indexing, even for reversed delivery order."""
     for position in positions:
         ids={r[0] for r in j.db.execute("""SELECT request FROM execution_map WHERE
@@ -350,13 +362,19 @@ def verify_protective_exits(j,src,session,positions):
             WHERE src=? AND session=? AND position=? AND book='demo'""",
             (src,session,str(position),src,session,str(position)))}
         require(len(ids)==1)
-        rows=demo_rows(j,src,limit=-1,ids=ids)
+        rows=demo_rows(j,src,limit=-1,ids=ids,audit=True)
         require(len(rows)==1 and rows[0]["session"]==session and rows[0]["position"]==position)
         row=rows[0]
         require(row["side"] in (-1,1) and row["status"] in ("closed","partial"))
         side=0 if row["side"]==1 else 1
         remaining=0
         for f in row["fills"]:
+            if position in manual:
+                require(f["session"]==session and f["position"]==position)
+                if f["entry"]==0:
+                    require(f.get("origin")=="DEAL_REASON_EXPERT" and f["reason"]==3)
+                elif not manual_exit(f):
+                    require(f.get("origin") in ("DEAL_REASON_SL","DEAL_REASON_TP","DEAL_REASON_SO","DEAL_REASON_EXPERT"))
             if f["entry"]==0:
                 require(f["order"]>0 and f["side"]==side and f["id"] in ("-",row["id"]) and
                         (f["id"]==row["id"] or any(h.get("order")==f["order"] and
@@ -365,6 +383,9 @@ def verify_protective_exits(j,src,session,positions):
             else:
                 require(f["entry"]==1 and f["side"]!=side and f["volume"]<=remaining+1e-8)
                 remaining-=f["volume"]
+        if position in manual:
+            require(any(manual_exit(f) for f in row["fills"]))
+            j.db.execute("INSERT OR IGNORE INTO manual_exits VALUES(?,?,?)",(src,row["id"],row.get("paper")))
 
 
 def final_response(j,a,g,plan):
@@ -443,8 +464,10 @@ def management_record(j,ident,a,g,phase,target,ts,new_tp=None):
     return record
 
 
-def demo_rows(j,src,start=0,end=2**62,limit=300,ids=None,offset=0):
+def demo_rows(j,src,start=0,end=2**62,limit=300,ids=None,offset=0,*,audit=False):
     query="SELECT payload FROM signals WHERE src=? AND book='demo' AND t>=? AND t<?"
+    if not audit:
+        query+=" AND NOT EXISTS(SELECT 1 FROM manual_exits x WHERE x.src=signals.src AND x.id=signals.id)"
     params=[src,start,end]
     if ids is not None:
         if not ids:
@@ -452,7 +475,7 @@ def demo_rows(j,src,start=0,end=2**62,limit=300,ids=None,offset=0):
         if len(ids)>400:
             batch=list(ids)
             rows=[r for i in range(0,len(batch),400)
-                  for r in demo_rows(j,src,start,end,-1,batch[i:i+400])]
+                  for r in demo_rows(j,src,start,end,-1,batch[i:i+400],audit=audit)]
             rows.sort(key=lambda r:r["created"],reverse=True)
             return rows[offset:] if limit<0 else rows[offset:offset+limit]
         query+=" AND id IN ("+",".join("?" for _ in ids)+")"
@@ -485,7 +508,7 @@ def demo_rows(j,src,start=0,end=2**62,limit=300,ids=None,offset=0):
         totals={k:round(sum(f[k] for f in fills),6) if fills else None for k in ("profit","commission","fee","swap")}
         net=round(sum(totals.values()),6) if status=="closed" else None
         comparison=None
-        if d.get("paper") and net is not None:
+        if d.get("paper") and net is not None and not any(manual_exit(f) for f in exits):
             row=j.db.execute("SELECT payload FROM signals WHERE src=? AND id=? AND book='pair'",(src,d["paper"])).fetchone()
             if row:
                 pair=json.loads(row[0])

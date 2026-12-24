@@ -1,5 +1,17 @@
 # Changelog · Lịch sử thay đổi
 
+## 2321 · 24/12/2026
+
+**English**
+
+- TRACE and TraceGuard 23.21 reconcile manual exits on Trial14 hedging. The affected position is excluded from Demo trade history and AI learning. Partial closes keep protection on the remaining volume.
+- [Upgrade both components](docs/EXECUTION.md#manual-exits-in-2321). Account risk checks remain active. Real accounts stay read-only.
+
+**Tiếng Việt**
+
+- TRACE và TraceGuard 23.21 đối chiếu lượt đóng tay trên Trial14 hedging và loại vị thế đó khỏi lịch sử giao dịch Demo cùng dữ liệu học AI. Nếu đóng một phần, khối lượng còn lại vẫn được bảo vệ.
+- [Cập nhật cả hai thành phần](docs/EXECUTION.md#đóng-tay-trên-2321). Giữ kiểm tra rủi ro toàn tài khoản. Tài khoản Real vẫn chỉ đọc.
+
 ## 2320 · 24/12/2026
 
 **English**

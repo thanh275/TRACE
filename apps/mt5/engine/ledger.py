@@ -9,6 +9,9 @@ from .journal import now
 
 def install(j):
     j.db.executescript("""
+    CREATE TABLE IF NOT EXISTS manual_exits(
+        src TEXT,id TEXT,paper TEXT,PRIMARY KEY(src,id)) WITHOUT ROWID;
+    CREATE INDEX IF NOT EXISTS manual_paper ON manual_exits(src,paper);
     CREATE TABLE IF NOT EXISTS execution_map(
         src TEXT,deal TEXT,session TEXT,position TEXT,request TEXT,PRIMARY KEY(src,deal)) WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS execution_request ON execution_map(src,request);
@@ -83,7 +86,12 @@ def paper(j,src,d):
 
 def refresh(j,src,ids=None):
     from .terminal import demo_rows
-    for d in demo_rows(j,src,limit=-1,ids=ids):
+    for d in demo_rows(j,src,limit=-1,ids=ids,audit=True):
+        if j.db.execute("SELECT 1 FROM manual_exits WHERE src=? AND id=?",(src,d["id"])).fetchone():
+            # Preserve the immutable execution trail for reconciliation only.
+            j.db.execute("DELETE FROM outcomes WHERE src=? AND id=? AND book='demo'",(src,d["id"]))
+            j.db.execute("DELETE FROM trade_checks WHERE src=? AND id=? AND stage='outcome'",(src,d["id"]))
+            continue
         status=d["status"]
         shift=1000*d.get("offset",j.get("server_offset",0))
         filled=min((f["time"]-shift for f in d["fills"] if f["entry"]==0),default=None)

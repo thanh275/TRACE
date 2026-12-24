@@ -136,6 +136,7 @@ def memory(j,src,m,side,stamp):
         LEFT JOIN trade_checks e ON e.src=s.src AND e.id=s.paper AND e.stage='entry' AND e.updated<?
         WHERE s.src=? AND s.minute=? AND s.side=? AND s.kind='current' AND s.state='closed'
         AND s.known<? AND s.ended<? AND s.known>? AND s.risk>0
+        AND NOT EXISTS(SELECT 1 FROM manual_exits x WHERE x.src=s.src AND x.paper=s.paper)
         AND NOT EXISTS(SELECT 1 FROM outcomes o WHERE o.src=s.src AND o.paper=s.paper
            AND o.book='demo' AND o.status NOT IN ('rejected','cancelled'))
         ORDER BY s.known DESC,s.id DESC LIMIT 48"""
@@ -186,6 +187,7 @@ def comparisons(db,src,stamp):
       LEFT JOIN outcomes d ON d.src=s.src AND d.paper=s.paper AND d.book='demo' AND d.known<?
       LEFT JOIN shadows f ON f.src=s.src AND f.paper=s.paper AND f.kind='r22' AND f.state='closed'
       WHERE s.src=? AND s.kind='current' AND s.known<? AND s.ended<? AND s.stamp>=?
+        AND NOT EXISTS(SELECT 1 FROM manual_exits x WHERE x.src=s.src AND x.paper=s.paper)
         AND s.state='closed' AND s.risk>0
       ORDER BY s.stamp DESC,s.id DESC LIMIT ?""",(stamp,stamp*1000,src,stamp,stamp*1000,stamp-30*DAY,LIMIT))
     actual=[]

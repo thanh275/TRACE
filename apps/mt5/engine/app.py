@@ -2127,10 +2127,12 @@ class App:
         if not d["session"] or not recovery.HARD.intersection(d["locks"]) or self.control.broken:
             return
         recovery.begin(self.j,d,self.info.get("last"))
-        if d["locks"] in (["gap"],["foreign"],["foreign","quality"]) and self.due("reconcile_gap",1):
+        if d["locks"] in (["gap"],["foreign"],["foreign","quality"],["foreign","ambiguous"]) and self.due("reconcile_gap",1):
+            manual="ambiguous" in d["locks"]
             protection="foreign" in d["locks"]
             if recovery.settle_gap(self,now()):
-                self.alert=dict(kind="recovery",title=("Đã xác minh lệnh TRACE đóng bằng SL/TP. Chỉ xét tín hiệu mới."
+                self.alert=dict(kind="recovery",title=("Đã đối chiếu lệnh đóng tay. Chỉ xét tín hiệu mới." if manual else
+                                   "Đã xác minh lệnh TRACE đóng bằng SL/TP. Chỉ xét tín hiệu mới."
                                    if protection else "Đã đối chiếu gián đoạn MT5. Chỉ xét tín hiệu mới."),t=now())
                 self.report_due=True
                 return
@@ -2859,7 +2861,9 @@ class App:
         events=self.j.events(46,offset=self.event_page*45,category=self.event_filter)
         if self.selected=="trades":
             batch=self.j.db.execute("""SELECT id,book,payload FROM signals
-                  WHERE src=? AND book IN ('demo','pair') ORDER BY t DESC,rowid DESC LIMIT 31 OFFSET ?""",
+                  WHERE src=? AND book IN ('demo','pair')
+                  AND NOT EXISTS(SELECT 1 FROM manual_exits x WHERE x.src=signals.src AND x.id=signals.id)
+                  ORDER BY t DESC,rowid DESC LIMIT 31 OFFSET ?""",
                   (self.src,page*30)).fetchall()
             actual={r["id"]:r for r in demo_rows(self.j,self.src,ids={i for i,b,_ in batch if b=="demo"})}
             for ident,book,raw in batch:

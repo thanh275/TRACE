@@ -25,7 +25,7 @@ class DemoLink:
         reader=bool(a and a["connected"] and not app.read_error)
         guard=reader and matches(d,a,g) and g["ready"] and g["history"]
         # Guard may have lost and regained transport between two Mac polls.
-        if guard and g.get("revision") in ("23.17","23.18"):
+        if guard and g.get("revision") in ("23.17","23.18","23.21"):
             channel=(d["session"],g["boot"],g["continuous_since"])
             if self.channel and channel!=self.channel and self.since is None:
                 interrupted=True

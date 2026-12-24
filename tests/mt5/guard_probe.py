@@ -25,7 +25,7 @@ for target in ("guard-body.hpp","guard-probe"):
 (w/"guard-body.hpp").write_text(text)
 subprocess.run(["xcrun","clang++","-std=c++17","-Wall","-Werror","-O1","-I",str(src),"-I",str(w),
                 str(root/"tests/mt5/terminal_stub.cpp"),"-o",str(w/"guard-probe")],check=True)
-scenarios=["learn_book","learn_book_sl","learn_book_netting","quick_drop","learn_gap","learn_size_refresh","learn_size_repeat","learn_size_better","learn_size_worse","learn_size_far","learn_size_spread","learn_size","learn_size_low","learn_size_high","learn_size_other","learn","learn_release","learn_larger","learn_restart","learn_other","prearm_reconnect","prearm_reinit","disabled","real","wrong","duplicate","normal","invalid","slow","partial","unknown","missing_sl",
+scenarios=["learn_book","learn_book_sl","learn_book_hand","learn_book_expert","learn_book_netting","quick_drop","learn_gap","learn_size_refresh","learn_size_repeat","learn_size_better","learn_size_worse","learn_size_far","learn_size_spread","learn_size","learn_size_low","learn_size_high","learn_size_other","learn","learn_release","learn_larger","learn_restart","learn_other","prearm_reconnect","prearm_reinit","disabled","real","wrong","duplicate","normal","invalid","slow","partial","unknown","missing_sl",
            "drawdown","daily","gap","flat_gap","restart","corrupt","foreign","manual_stop","io","slip","tighten","loosen","wrong_volume","stale_edit","reduce","timed_exit",
            "deleted_state","damaged_state","snapshot","stale_intent","late_fill","lost_fill_ack",
            "close_partial","close_denied","disabled_close","disk_liquidation","cash_lock","no_history","reordered_deal","lagged_position","split_ack","cancel_race","outside_order","near_close","near_rollover",

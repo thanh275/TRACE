@@ -1,5 +1,5 @@
 #property strict
-#property version "23.18"
+#property version "23.21"
 #property description "TRACE | Demo only | inert until explicit account, protection and risk approval"
 #include "TraceCommon.mqh"
 #include "TraceGate.mqh"
@@ -202,12 +202,21 @@ bool OtherOrder(ulong ticket)
           (!positionID || (ulong)OrderGetInteger(ORDER_POSITION_ID)!=positionID);
 }
 
+bool ManualReason(long why)
+{
+   return why==DEAL_REASON_CLIENT || why==DEAL_REASON_MOBILE || why==DEAL_REASON_WEB;
+}
+
 bool ProtectiveOrder()
 {
    long why=OrderGetInteger(ORDER_REASON);
-   return positionID>0 && (ulong)OrderGetInteger(ORDER_POSITION_ID)==positionID &&
-          OrderGetString(ORDER_SYMBOL)==asset &&
-          (why==ORDER_REASON_SL || why==ORDER_REASON_TP || why==ORDER_REASON_SO);
+   if(!positionID || (ulong)OrderGetInteger(ORDER_POSITION_ID)!=positionID ||
+      OrderGetString(ORDER_SYMBOL)!=asset) return false;
+   if(why==ORDER_REASON_SL || why==ORDER_REASON_TP || why==ORDER_REASON_SO) return true;
+   // A transient manual close still counts as exposure until it disappears.
+   return SplitBook() && OrderGetInteger(ORDER_MAGIC)==0 &&
+          (why==ORDER_REASON_CLIENT || why==ORDER_REASON_MOBILE || why==ORDER_REASON_WEB) &&
+          OrderGetInteger(ORDER_TYPE)==(bySide==1?ORDER_TYPE_SELL:ORDER_TYPE_BUY);
 }
 
 // A protective order is still in flight. Count it until the broker removes it.
@@ -362,7 +371,12 @@ bool Reconcile()
       bool mine=HistoryDealGetInteger(deal,DEAL_MAGIC)==TRACE_MAGIC;
       bool serverExit=entry==DEAL_ENTRY_OUT && pos>0 &&
                      (reason==DEAL_REASON_SL || reason==DEAL_REASON_TP || reason==DEAL_REASON_SO);
-      if(session!="-" && SplitBook() && !mine && pos>0 && pos!=positionID &&
+      // Keep exits in every session snapshot, including after the next entry.
+      // Never infer ownership from symbol, comment or an empty account.
+      bool manualExit=session!="-" && SplitBook() && entry==DEAL_ENTRY_OUT && pos>0 && ord>0 &&
+                      ManualReason(reason) && HistoryDealGetInteger(deal,DEAL_MAGIC)==0 &&
+                      TraceOpening(pos,total);
+      if(session!="-" && SplitBook() && !mine && !manualExit && pos>0 && pos!=positionID &&
          (!ord || (ord!=entryOrder && ord!=exitOrder && ord!=remainingOrder)) &&
          !(serverExit && TraceOpening(pos,total))) continue;
       lastDeal=(long)MathMax(lastDeal,when);
@@ -373,7 +387,7 @@ bool Reconcile()
       if(session=="-") continue; // Before approval only publish aggregate fee evidence, never legacy deals.
       // A server-side protective exit may not repeat the original magic. Correlate it
       // only by immutable position ID in the ledger. It grants no control over any position.
-      if(!mine && !serverExit){
+      if(!mine && !serverExit && !manualExit){
          // Never touch a manually changed/netted position.
          if(pos==positionID && pos!=0 && entry!=DEAL_ENTRY_OUT) positionID=0;
          Block("foreign"); continue;
@@ -389,7 +403,7 @@ bool Reconcile()
          FileWrite(file,"deal",deal,ord,pos,when,entry,type,Num(vol),Num(HistoryDealGetDouble(deal,DEAL_PRICE)),
            Num(HistoryDealGetDouble(deal,DEAL_PROFIT)),Num(HistoryDealGetDouble(deal,DEAL_COMMISSION)),
            Num(HistoryDealGetDouble(deal,DEAL_FEE)),Num(HistoryDealGetDouble(deal,DEAL_SWAP)),
-           (long)reason,EnumToString(reason),StringLen(note)==21 && StringSubstr(note,0,1)=="T" &&
+           (long)reason,EnumToString(reason),!manualExit && StringLen(note)==21 && StringSubstr(note,0,1)=="T" &&
             HexText(StringSubstr(note,1),20) ? StringSubstr(note,1) : "-");
          n++;
       }
@@ -543,10 +557,12 @@ bool ReleaseGap()
    string v[];
    string r[];
    long utc=(long)TimeGMT();
-   if(!Line(protection?"protect.tsv":"gap.tsv",v,14) || v[3]!=session || v[4]!=proof || v[5]!=decision ||
+   bool manualClose=protection && Line("manual.tsv",v,14) && v[3]==session &&
+                    v[4]==proof && v[5]==decision && v[13]=="settled-manual";
+   if((!manualClose && !Line(protection?"protect.tsv":"gap.tsv",v,14)) || v[3]!=session || v[4]!=proof || v[5]!=decision ||
       (ulong)StringToInteger(v[6])!=positionID || StringToInteger(v[7])!=boot ||
       StringToInteger(v[8])!=continuousSince || StringToInteger(v[9])!=lastDeal ||
-      StringToInteger(v[12])!=dayKey || v[13]!=(protection?"settled-protection":"settled-gap") ||
+      StringToInteger(v[12])!=dayKey || v[13]!=(manualClose?"settled-manual":(protection?"settled-protection":"settled-gap")) ||
       !Line("run.tsv",r,8) || r[3]!=session || r[5]!="pause") return false;
    long stamp=StringToInteger(v[10]), heartbeat=StringToInteger(r[4]);
    double high=StringToDouble(v[11]);
@@ -568,9 +584,13 @@ bool ReleaseGap()
       long entry=HistoryDealGetInteger(ticket,DEAL_ENTRY);
       if(protection){
          long why=HistoryDealGetInteger(ticket,DEAL_REASON);
+         if(manualClose && (HistoryDealGetInteger(ticket,DEAL_TYPE)==
+             (bySide==1?DEAL_TYPE_BUY:DEAL_TYPE_SELL))!=(entry==DEAL_ENTRY_IN)) return false;
          if(HistoryDealGetString(ticket,DEAL_SYMBOL)!=asset ||
             (entry==DEAL_ENTRY_IN && (opened>0 || HistoryDealGetInteger(ticket,DEAL_MAGIC)!=TRACE_MAGIC)) ||
-            (entry==DEAL_ENTRY_OUT && (closed>0 || (why!=DEAL_REASON_SL && why!=DEAL_REASON_TP)))) return false;
+            (entry==DEAL_ENTRY_OUT && (closed>0 ||
+             (manualClose ? (!ManualReason(why) || HistoryDealGetInteger(ticket,DEAL_MAGIC)!=0) :
+                            (why!=DEAL_REASON_SL && why!=DEAL_REASON_TP))))) return false;
       }
       if(entry==DEAL_ENTRY_IN && (ulong)HistoryDealGetInteger(ticket,DEAL_ORDER)==entryOrder)
          opened+=HistoryDealGetDouble(ticket,DEAL_VOLUME);
@@ -863,7 +883,7 @@ void Publish()
        lock,Num(peak),Num(dayBase),decision,result,entryOrder,positionID,(int)reportedReady,(int)paused,
        (int)foreign,(int)cashChanged,lastUtc,(int)closeInFlight,lastStop,retcode,boot,(int)unverified,
        (int)liquidate,beat,(int)drawdown,proof,continuousSince,dayKey,(learningLot>0?"learn-size-v1":"brackets-v3"),
-       "23.18",result=="rejected"?rejection:"-",Num(checkedPrice),
+       "23.21",result=="rejected"?rejection:"-",Num(checkedPrice),
        TerminalInfoInteger(TERMINAL_PING_LAST),checkElapsed,sendElapsed);
    int n=0;
    for(int i=0;i<PositionsTotal();i++){

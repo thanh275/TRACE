@@ -2,7 +2,15 @@
 
 **English** · [Tiếng Việt](#tiếng-việt)
 
-The adaptive check requires TraceGuard 23.16, 23.17 or 23.18 and an approved automatic sizing session on Trial14. Existing manual orders and older EA protocols keep their original checks. This update never authorizes a new timeframe or account.
+The adaptive check requires TraceGuard 23.16, 23.17, 23.18 or 23.21 and an approved automatic sizing session on Trial14. Existing manual orders and older EA protocols keep their original checks. This update never authorizes a new timeframe or account.
+
+### Manual exits in 2321
+
+Update TRACE and TraceGuard together while the Demo account is flat and has no pending requests. Back up the old EA. Copy the compiled `TraceGuard.ex5` from the app bundle’s `Contents/Resources/terminal` to `MQL5/Experts`. Refresh Navigator and reload that EA on the existing XAUUSD chart. Keep the original Demo settings. TraceReader 23.20 stays in place.
+
+On Trial14 hedging, TRACE matches a [desktop, mobile or web exit](https://www.mql5.com/en/docs/constants/tradingconstants/dealproperties) to its own opening by session and position ID. It checks direction and volume. A partial manual exit excludes the whole position from Demo history, AI review and performance statistics. The remainder stays protected. A full exit allows fresh signals once the Reader and EA agree and the normal checks pass.
+
+MT5 history, local execution evidence, account equity and loss limits still reflect the trade. Independent simulations continue. A close by another EA, a reversal or missing evidence can still block new orders. For a legacy ownership lock followed by a missing-exit timeout, automatic recovery requires matching incident records, a complete single exit, fresh quotes, a flat account and confirmation from TraceGuard.
 
 ### Independent orders in 2318
 
@@ -45,7 +53,15 @@ See [MT5 terminal properties](https://www.mql5.com/en/docs/constants/environment
 
 [English ↑](#demo-execution-and-reconnect-checks)
 
-Kiểm tra giá linh hoạt áp dụng cho TraceGuard 23.16, 23.17 hoặc 23.18 và phiên Trial14 đã duyệt tính lot tự động. Lệnh thủ công và giao thức EA cũ giữ cơ chế trước đây. Bản cập nhật không mở thêm khung hay tài khoản.
+Kiểm tra giá linh hoạt áp dụng cho TraceGuard 23.16, 23.17, 23.18 hoặc 23.21 và phiên Trial14 đã duyệt tính lot tự động. Lệnh thủ công và giao thức EA cũ giữ cơ chế trước đây. Bản cập nhật không mở thêm khung hay tài khoản.
+
+### Đóng tay trên 2321
+
+Cập nhật cả TRACE và TraceGuard khi tài khoản Demo trống và không còn yêu cầu chờ. Sao lưu EA cũ. Chép `TraceGuard.ex5` đã biên dịch từ `Contents/Resources/terminal` trong ứng dụng vào `MQL5/Experts`. Làm mới Navigator và nạp lại EA trên biểu đồ XAUUSD đang dùng. Giữ cấu hình Demo cũ và TraceReader 23.20.
+
+Trên Trial14 hedging, TRACE nhận diện thao tác [đóng từ máy tính, điện thoại hoặc web](https://www.mql5.com/en/docs/constants/tradingconstants/dealproperties) bằng cách đối chiếu phiên, mã vị thế, chiều và khối lượng với lượt mở. Chỉ cần đóng tay một phần, TRACE loại cả vị thế khỏi lịch sử Demo, phân tích AI và thống kê hiệu quả. Phần còn lại vẫn được bảo vệ. Khi đóng hết, TRACE có thể xét tín hiệu mới sau khi bộ đọc và EA xác nhận khớp và các điều kiện khác đều đạt.
+
+MT5 và sổ kỹ thuật cục bộ vẫn giữ bằng chứng khớp lệnh. Vốn và giới hạn lỗ vẫn tính theo tài khoản. Mô phỏng độc lập tiếp tục chạy. Nếu EA khác đóng lệnh, vị thế đảo chiều hoặc thiếu bằng chứng, TRACE có thể khóa mở mới. Với khóa nhận diện cũ kèm lỗi hết thời gian chờ lượt đóng, TRACE chỉ tự phục hồi khi hai bản ghi sự cố khớp, có một lượt đóng đủ khối lượng, báo giá mới, tài khoản trống và TraceGuard xác nhận.
 
 ### Lệnh độc lập trên 2318
 
