@@ -11,6 +11,7 @@ From the repository root, run these quick checks with Node.js and the Python int
 ```sh
 node --check apps/mt5/ui/app.js
 /usr/bin/python3 -ISB tests/mt5/run.py 2314
+/usr/bin/python3 -ISB tests/mt5/run.py 2317
 git diff --check
 ```
 
@@ -40,6 +41,7 @@ Từ thư mục gốc, dùng Node.js và Python đi kèm Xcode Command Line Tool
 ```sh
 node --check apps/mt5/ui/app.js
 /usr/bin/python3 -ISB tests/mt5/run.py 2314
+/usr/bin/python3 -ISB tests/mt5/run.py 2317
 git diff --check
 ```
 

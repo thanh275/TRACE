@@ -1,4 +1,16 @@
-# Lịch sử thay đổi
+# Changelog · Lịch sử thay đổi
+
+## 2317 · 24/12/2026
+
+**English**
+
+- TRACE discards entry requests from before an MT5 disconnect. It checks the session and waits for fresh quotes.
+- TraceGuard 23.17 can clear a connection lock after a single completed Demo trade when both sides verify the history and risk limits. Missing evidence can still require review. Emergency stops remain in effect. [Recovery checks](docs/EXECUTION.md)
+
+**Tiếng Việt**
+
+- TRACE bỏ yêu cầu mở lệnh có từ trước lúc MT5 mất kết nối, kiểm tra đúng phiên và chờ báo giá mới.
+- TraceGuard 23.17 có thể gỡ khóa kết nối sau khi một lệnh Demo đóng và hai bên xác minh lịch sử cùng các giới hạn rủi ro. Thiếu bằng chứng vẫn có thể cần kiểm tra riêng. Dừng khẩn cấp vẫn có hiệu lực. [Điều kiện khôi phục](docs/EXECUTION.md#tiếng-việt)
 
 ## 2316 · 24/12/2026
 

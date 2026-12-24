@@ -48,12 +48,15 @@ REJECTIONS={
 }
 
 
+ADAPTIVE_REVISIONS=("23.16","23.17")
+
+
 def response_details(g,plan):
     info=dict(order=g["order"],position=g["position"],code=g["retcode"])
     if g["result"]=="rejected":
         key=g.get("rejection")
         info.update(gate=key,reason=REJECTIONS.get(key,"EA chưa ghi rõ bước từ chối"))
-    if g.get("revision")=="23.16":
+    if g.get("revision") in ADAPTIVE_REVISIONS:
         for k in ("ea_ms","send_ms"):
             if k in g:
                 info[k]=g[k]
@@ -91,13 +94,13 @@ class Terminal(Bridge):
     def read_guard(self,a):
         h,rows=decode(self.frame("guard"),"guard")
         details={}
-        if len(h)==len(GUARD_FIELDS)+6 and h[-6]=="23.16":
+        if len(h)==len(GUARD_FIELDS)+6 and h[-6] in ADAPTIVE_REVISIONS:
             details["ping_us"]=natural(h[-3])
             for k,v in zip(("ea_ms","send_ms"),h[-2:]):
                 if v!="-1":
                     details[k]=natural(v)
             h=h[:-3]
-        if len(h)==len(GUARD_FIELDS)+3 and h[-3]==("23.16" if details else "23.14"):
+        if len(h)==len(GUARD_FIELDS)+3 and h[-3] in (ADAPTIVE_REVISIONS if details else ("23.14",)):
             details.update(revision=h[-3],rejection=h[-2],checked_price=number(h[-1]))
             require((h[-2]=="-" or h[-2] in REJECTIONS) and details["checked_price"]>=0)
             h=h[:-3]
@@ -130,7 +133,7 @@ class Terminal(Bridge):
 
     def entry_quote(self,a,g,p,stamp,drift):
         """The newer tick is scoped to sizing only. Never revive a stale Reader snapshot."""
-        if g.get("revision") not in ("23.14","23.16"):
+        if g.get("revision") not in ("23.14",*ADAPTIVE_REVISIONS):
             return a
         try:
             h,rows=decode(read_bytes(self.folder/"entry_quote.tsv",512),"entry_quote")
@@ -202,7 +205,7 @@ class Terminal(Bridge):
                and guard["lock"]=="ok" and not guard["pending"] and not guard["paused"] and
                -1<=ts-guard["beat"]<=3,"EA chưa sẵn sàng.")
         if limits is not None:
-            insist(dynamic and plan.get("profile") and guard.get("revision")=="23.16" and
+            insist(dynamic and plan.get("profile") and guard.get("revision") in ADAPTIVE_REVISIONS and
                    0<=limits["adverse"]<=d["proof"]["slippage"]+1e-8 and
                    limits["favorable"]>=limits["adverse"] and abs(limits["spread"]-(a["ask"]-a["bid"]))<1e-8,
                    "Không còn khớp báo giá hoặc phiên EA.")

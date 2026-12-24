@@ -436,7 +436,7 @@ class Market:
                 return False
             old=self.ticks(a,start*1000,(start+60)*1000,25001)
             incoming={r[:2]:r for r in rows}
-            if not 0<len(old)<len(rows):
+            if len(old)>=len(rows):
                 return False
             for original in old:
                 new=incoming.pop(original[:2],None)

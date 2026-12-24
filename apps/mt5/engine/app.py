@@ -24,7 +24,7 @@ from .market import Market,FrameError,key_for,compare_indicators,quality_issue
 from .safeio import APP_HOME,EXCHANGE,canonical,digest,read_bytes,plain,directory
 from .safety import verified_protection,protection_warning
 from .safety import Safety,Confirmations,Denied,insist,reference,gate,matches,exit_options,valid_caps,identity
-from .terminal import (Terminal,FillConflict,BeforeDelivery,add_decision,update_decision,demo_rows,
+from .terminal import (ADAPTIVE_REVISIONS,Terminal,FillConflict,BeforeDelivery,add_decision,update_decision,demo_rows,
                        management_record,final_response,interval,response_details)
 from .reports import report,equity_metric,periodic,training_review
 from .replay import costs,STANDARDS,replay_limits
@@ -394,6 +394,18 @@ class App:
             self.guard=None
             self.guard_status="Chưa có xác nhận từ EA."
 
+    def _lock_note(self,key):
+        if key=="quality":
+            return self._quality_note()
+        if key=="gap" and self.d["locks"]==["gap"]:
+            if self.link.message:
+                return self.link.message
+            if self.d["paused"]:
+                return "Đang tạm dừng theo yêu cầu. Chưa đối chiếu gián đoạn MT5."
+            if getattr(self,"gap_note",""):
+                return self.gap_note
+        return LOCK_TEXT.get(key,key)
+
     def _quality_note(self):
         issue=quality_issue(self.info,self.quality)
         if issue=="indicators":
@@ -544,6 +556,9 @@ class App:
         if self.src and not self.d["enabled"] and not self.control.broken:
             if self.j.reader_status(bool((self.account or {}).get("connected")),t,self.market_status):
                 self.report_due=True
+        if self.d["locks"]!=old_locks or self.link.since is not None:
+            self.gap_sample=None
+            self.gap_note=""
         for k in set(self.d["locks"])-set(old_locks):
             self.notify("danger",self._quality_note() if k=="quality" else LOCK_TEXT.get(k,"Đã khóa mở mới."))
         warning=protection_warning(self.d,self.account,self.guard)
@@ -1529,7 +1544,7 @@ class App:
                 k=costs(a,self.observed)
                 insist(k["slip"]<=d["proof"]["slippage"] and k["fee"]<=d["proof"]["cost"],
                        "Báo giá mới vượt chi phí đã duyệt.")
-                if g.get("revision")=="23.16":
+                if g.get("revision") in ADAPTIVE_REVISIONS:
                     ticks=self.market.ticks(a,a["tick_ms"]-15000,a["tick_ms"]+1,5000)
                     limits=execution.window(a,p,d["proof"]["slippage"],g["ping_us"],ticks)
                     sl,tp=execution.brackets(a,p)
@@ -1771,7 +1786,7 @@ class App:
                     khung_đang_xem=frames.name(minutes),khung_xét_Demo=frames.name(current),
                     các_khung_Demo=[frames.name(m) for m in sorted(self.frame_book.active)] if group else
                                    ([frames.name(primary)] if self.d["enabled"] else []),
-                    kiểm_tra_độc_lập=window,sổ_quan_sát=observation,tiến_độ_Demo=self._demo_progress(),khóa=[LOCK_TEXT.get(k,k) for k in self.d["locks"]],
+                    kiểm_tra_độc_lập=window,sổ_quan_sát=observation,tiến_độ_Demo=self._demo_progress(),khóa=[self._lock_note(k) for k in self.d["locks"]],
                     nhiệm_vụ=[dict(tên=t["title"][:140],khung=frames.name(t["minutes"]),tiến_độ=t["progress"],trạng_thái=t["state"],
                                     ghi_chú=t["reason"][:180]) for t in tasks],
                     chỉ_trên_mẫu_học=[dict(ý_tưởng=v["title"],kết_quả=v.get("reason")) for v in latest],
@@ -1833,7 +1848,7 @@ class App:
         if d["paused"]:
             status.append("Đang tạm dừng mở mới.")
         if d["locks"]:
-            status.extend(LOCK_TEXT.get(k,k) for k in d["locks"])
+            status.extend(self._lock_note(k) for k in d["locks"])
         if d["pending"] or d["exposure"]:
             status.append("Có vị thế hoặc yêu cầu đang đối chiếu.")
         if not matches(d,self.account,self.guard) or not self.account["fresh"]:
@@ -2099,6 +2114,11 @@ class App:
         if not d["session"] or not recovery.HARD.intersection(d["locks"]) or self.control.broken:
             return
         recovery.begin(self.j,d,self.info.get("last"))
+        if d["locks"]==["gap"] and self.due("reconcile_gap",1):
+            if recovery.settle_gap(self,now()):
+                self.alert=dict(kind="recovery",title="Đã đối chiếu gián đoạn MT5. Chỉ xét tín hiệu mới.",t=now())
+                self.report_due=True
+                return
         if not a or not g or not self.due("recovery",15):
             return
         if recovery.investigate(self.j,d,a,g,self.info.get("last")) and self.live:
@@ -2804,7 +2824,7 @@ class App:
             available=next((c for m,c in self.frame_book.active.items() if m not in menu["blocked"]),None)
             if available:
                 spec=demo_frames.spec_for(a,available)
-        safety=dict(learning=demo_learning.active(d),lot=(d["proof"] or {}).get("lot"),locks=[dict(key=k,text=self._quality_note() if k=="quality" else LOCK_TEXT.get(k,k)) for k in d["locks"]],
+        safety=dict(learning=demo_learning.active(d),lot=(d["proof"] or {}).get("lot"),locks=[dict(key=k,text=self._lock_note(k)) for k in d["locks"]],
                    session=(d["session"] or "")[:8],enabled=d["enabled"],caps=d["caps"],paused=d["paused"],
                    accepted=bool(d["proof"] and d["proof"].get("accepted")),redeliver=self.can_redeliver(),
                    peak=d["peak"],lifetime_peak=d["lifetime_peak"],base=d["base"],day_base=d["day_base"],

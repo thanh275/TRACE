@@ -4,6 +4,7 @@ from .safety import matches
 
 class DemoLink:
     def __init__(self):
+        self.channel=None
         self._reset()
 
     def _reset(self):
@@ -18,10 +19,17 @@ class DemoLink:
     def observe(self,app,t,interrupted=False):
         d,a,g=app.d,app.account,app.guard
         if not d["enabled"] or not (d["proof"] or {}).get("accepted"):
+            self.channel=None
             self._reset()
             return
         reader=bool(a and a["connected"] and not app.read_error)
         guard=reader and matches(d,a,g) and g["ready"] and g["history"]
+        # Guard may have lost and regained transport between two Mac polls.
+        if guard and g.get("revision")=="23.17":
+            channel=(d["session"],g["boot"],g["continuous_since"])
+            if self.channel and channel!=self.channel and self.since is None:
+                interrupted=True
+            self.channel=channel
         if not guard or d["gap"] or interrupted:
             if self.since is None:
                 self.since=t

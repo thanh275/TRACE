@@ -8,13 +8,13 @@
 
 [Setup in English](docs/EN.md) · [Installation](docs/INSTALL.md) · [Architecture](docs/ARCHITECTURE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Changelog](CHANGELOG.md) · [Apache 2.0](LICENSE)
 
-> **Demo only.** Build 2316 supports XAUUSD on USD-denominated Exness MT5 Demo accounts. Direct learning is available only on Exness-MT5Trial14. Simulations and Demo results do not predict future returns. External AI services may charge for usage.
+> **Demo only.** Build 2317 supports XAUUSD on USD-denominated Exness MT5 Demo accounts. Direct learning is available only on Exness-MT5Trial14. Simulations and Demo results do not predict future returns. External AI services may charge for usage.
 
 ![AI activity dashboard in an isolated test session](docs/images/activity.png)
 
 *Each timeframe has its own status. Demo order entry is off in this test session.*
 
-[How 2316 checks quotes and measures latency](docs/EXECUTION.md)
+**New in 2317** · After MT5 reconnects, TRACE discards stale signals. If a position was open during the interruption, TRACE waits for it to close and checks the trade history with TraceGuard 23.17 before considering a new entry. [When trading can resume](docs/EXECUTION.md)
 
 ## Quick start
 
@@ -49,13 +49,15 @@ TRACE source code is licensed under the [Apache License 2.0](LICENSE). See [NOTI
 
 ## Tiếng Việt
 
-[English ↑](#trace) · [Kiểm tra giá và đo độ trễ trong 2316](docs/EXECUTION.md#tiếng-việt)
+[English ↑](#trace)
 
 **Phòng nghiên cứu XAUUSD trên macOS.** Nút ngôn ngữ chuyển các mục chính giữa tiếng Việt, Anh, Tây Ban Nha, Trung giản thể và Nhật. Một số thông báo chi tiết vẫn dùng tiếng Việt. TRACE đọc báo giá từ MetaTrader 5, thử công thức trên dữ liệu lịch sử và ghi nhận kết quả từng quyết định. Bạn có thể theo dõi cả năm khung thời gian và chọn riêng khung được phép gửi lệnh đến tài khoản Demo.
 
 [Cài đặt](docs/INSTALL.md) · [Cách hoạt động](docs/ARCHITECTURE.md) · [Chẩn đoán](docs/TROUBLESHOOTING.md) · [Thay đổi](CHANGELOG.md) · [Apache 2.0](LICENSE)
 
-> **Chỉ dùng tiền ảo.** Bản 2316 hỗ trợ XAUUSD trên Exness MT5 Demo USD. Chế độ học trực tiếp giới hạn ở Exness-MT5Trial14. Kết quả mô phỏng và Demo không dự báo lợi nhuận. Dịch vụ AI bên ngoài có thể phát sinh chi phí.
+**Điểm mới của 2317** · Khi MT5 kết nối lại, TRACE bỏ tín hiệu cũ. Nếu có vị thế lúc mất kết nối, TRACE chờ vị thế đóng và đối chiếu lịch sử với TraceGuard 23.17 trước khi xét lệnh mới. [Điều kiện để tiếp tục giao dịch](docs/EXECUTION.md#tiếng-việt)
+
+> **Chỉ dùng tiền ảo.** Bản 2317 hỗ trợ XAUUSD trên Exness MT5 Demo USD. Chế độ học trực tiếp giới hạn ở Exness-MT5Trial14. Kết quả mô phỏng và Demo không dự báo lợi nhuận. Dịch vụ AI bên ngoài có thể phát sinh chi phí.
 
 ![Màn hình Hoạt động AI trên dữ liệu kiểm thử cách ly](docs/images/activity.png)
 

@@ -170,7 +170,7 @@ def build(qa,stage=False):
         with (ROOT/"apps/desktop/mac/Info.plist").open("rb") as f:
             info=plistlib.load(f)
         info.update(CFBundleIdentifier=IDENTIFIER+(".qa" if qa else ""),CFBundleName=name,CFBundleDisplayName=name,
-                    CFBundleShortVersionString="1.0.0",CFBundleVersion="2316",CFBundleExecutable="TRACE",
+                    CFBundleShortVersionString="1.0.0",CFBundleVersion="2317",CFBundleExecutable="TRACE",
                     LSMinimumSystemVersion="13.0",NSHighResolutionCapable=True)
         with (contents/"Info.plist").open("wb") as f:
             plistlib.dump(info,f)
@@ -203,6 +203,11 @@ def build(qa,stage=False):
             (res/"demo-resume").write_text(scope,encoding="ascii")
             if os.environ.get("TRACE_DEMO_AUTO_LOT")=="1":
                 (res/"demo-sizing").write_text(scope,encoding="ascii")
+            gap=os.environ.get("TRACE_OWNER_GAP_RELEASE")
+            if gap:
+                if not re.fullmatch("[a-f0-9]{64}",gap):
+                    raise SystemExit("Thiếu mã xác nhận sự cố MT5.")
+                (res/"owner-gap-release").write_text(gap,encoding="ascii")
             release=os.environ.get("TRACE_OWNER_STOP_RELEASE")
             if release:
                 if not re.fullmatch("[a-f0-9]{64}",release):

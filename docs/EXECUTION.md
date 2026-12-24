@@ -1,8 +1,16 @@
-# Demo entry checks in 2316
+# Demo execution and reconnect checks
 
 **English** · [Tiếng Việt](#tiếng-việt)
 
-The adaptive check requires TraceGuard 23.16 and an approved automatic sizing session on Trial14. Existing manual orders and older EA protocols keep their original checks. This update never authorizes a new timeframe or account.
+The adaptive check requires TraceGuard 23.16 or 23.17 and an approved automatic sizing session on Trial14. Existing manual orders and older EA protocols keep their original checks. This update never authorizes a new timeframe or account.
+
+### After an MT5 disconnect in 2317
+
+MT5 reconnects to its server. TRACE keeps requesting fresh data and checks the account, EA session, fills and two advancing quotes. A reconnect invalidates pending analysis. An old request cannot be reused to open a position.
+
+With an open position, keep MT5 and TraceGuard running. TRACE waits for the position to close under its existing rules. For a single fully reconciled Trial14 trade, TRACE checks the entire holding period against closed M1 bars, including bid and ask ticks. It requests missing ticks from TraceReader while flat. It checks the balance, peak, daily limit and drawdown before asking TraceGuard 23.17 to clear the interruption. This operation cannot place an order. Both sides must agree before a new signal can be considered.
+
+A missing record, a partial fill, uncertain ownership or a second safety lock can require review. A gap cannot clear an emergency stop. An owner exception is specific to one incident and never creates a replacement tick. If the terminal is closed or logged out, restore the same Demo session in MT5 first.
 
 ### Reading a decision
 
@@ -29,7 +37,17 @@ See [MT5 terminal properties](https://www.mql5.com/en/docs/constants/environment
 
 ## Tiếng Việt
 
-Kiểm tra giá linh hoạt áp dụng cho TraceGuard 23.16 và phiên Trial14 đã duyệt tính lot tự động. Lệnh thủ công và giao thức EA cũ giữ cơ chế trước đây. Bản cập nhật không mở thêm khung hay tài khoản.
+[English ↑](#demo-execution-and-reconnect-checks)
+
+Kiểm tra giá linh hoạt áp dụng cho TraceGuard 23.16 hoặc 23.17 và phiên Trial14 đã duyệt tính lot tự động. Lệnh thủ công và giao thức EA cũ giữ cơ chế trước đây. Bản cập nhật không mở thêm khung hay tài khoản.
+
+### Sau khi MT5 mất kết nối trên 2317
+
+MT5 tự kết nối lại với máy chủ. TRACE tiếp tục yêu cầu dữ liệu mới, đối chiếu tài khoản, phiên EA, lịch sử khớp và hai báo giá liên tiếp có thời gian tăng. Khi phát hiện gián đoạn, TRACE bỏ phân tích đang chờ. Yêu cầu cũ không được dùng lại để mở vị thế.
+
+Nếu còn vị thế, hãy để MT5 và TraceGuard chạy. TRACE chờ vị thế đóng theo quy tắc đã có. Với một giao dịch Trial14 khớp đầy đủ, TRACE kiểm tra toàn bộ thời gian giữ lệnh bằng nến M1 đã đóng và tick hai chiều. Khi tài khoản trống, TRACE yêu cầu TraceReader đọc bù tick còn thiếu. Sau khi kiểm tra số dư, đỉnh vốn, trần ngày và mức giảm vốn, TRACE mới yêu cầu TraceGuard 23.17 gỡ riêng khóa gián đoạn. Thao tác này không gửi lệnh. Hai bên phải đồng thuận trước khi xét tín hiệu mới.
+
+Nếu thiếu dữ liệu, khớp một phần, chưa rõ chủ sở hữu hoặc còn khóa khác, có thể cần kiểm tra riêng. Việc khôi phục kết nối không gỡ dừng khẩn cấp. Ngoại lệ do chủ máy cho phép chỉ áp dụng cho một sự cố và không tạo tick thay thế. Nếu đã đóng MT5 hoặc đăng xuất, cần mở lại đúng phiên Demo trong MT5.
 
 ### Đọc chi tiết lệnh
 

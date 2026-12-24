@@ -2,6 +2,17 @@
 (() => {
  const languages=["vi","en","es","zh-Hans","ja"];
  const labels=[
+  ["MT5 từng mất kết nối khi có vị thế. Giữ bảo vệ và chờ vị thế đóng để đối chiếu.","MT5 disconnected with a position open. Keep protection in place and reconcile after it closes.","Se perdió la conexión con una posición abierta. Se mantiene la protección hasta conciliar el cierre.","MT5 在持仓时断线。保留保护，平仓后核对。","保有中に MT5 が切断されました。保護を維持し、決済後に照合します。"],
+  ["Đã đóng vị thế. Chờ nến M1 cuối cùng đóng để đối chiếu tick.","Position closed. Waiting for the last M1 bar to close to check ticks.","Posición cerrada. Se espera el cierre de la última vela M1 para verificar los ticks.","已平仓。等待最后一根 M1 K 线收盘后核对报价。","決済済みです。最後の M1 足の確定後にティックを照合します。"],
+  ["Đã đóng vị thế. Đang đọc bù tick và đối chiếu nến M1 với MT5.","Position closed. Fetching missing ticks and checking M1 bars against MT5.","Posición cerrada. Se recuperan ticks y se verifican las velas M1 con MT5.","已平仓。正在补齐报价并与 MT5 核对 M1 K 线。","決済済みです。欠落ティックを取得し、MT5 の M1 足と照合中です。"],
+  ["Chờ đối chiếu đúng phiên MT5, lịch sử khớp và dữ liệu giá sau gián đoạn.","Waiting to verify the MT5 session, fills and price history after a disconnect.","Se espera verificar la sesión de MT5, las ejecuciones y los precios tras la desconexión.","断线后等待核对 MT5 会话、成交和历史报价。","切断後の MT5 セッション、約定と価格履歴の確認待ちです。"],
+  ["Chờ MT5 nạp TraceGuard 23.17 để xác nhận sau gián đoạn.","Reload TraceGuard 23.17 in MT5 to reconcile the interruption.","Vuelve a cargar TraceGuard 23.17 en MT5 para verificar la interrupción.","请在 MT5 中重新加载 TraceGuard 23.17 以核对中断情况。","切断を照合するために MT5 で TraceGuard 23.17 を再読み込みしてください。"],
+  ["Đã đối chiếu lịch sử. Chờ báo giá mới và TraceGuard xác nhận.","History verified. Waiting for new quotes and TraceGuard confirmation.","Historial verificado. Se esperan precios nuevos y confirmación de TraceGuard.","历史已核对。正在等待新报价和 TraceGuard 确认。","履歴を照合しました。新しい価格と TraceGuard の確認を待機中です。"],
+  ["Đã đối chiếu gián đoạn MT5. Chỉ xét tín hiệu mới.","MT5 interruption reconciled. Only new signals will be evaluated.","Interrupción de MT5 conciliada. Solo se evaluarán señales nuevas.","已核对 MT5 中断。仅评估新信号。","MT5 の切断を照合しました。新しいシグナルのみ評価します。"],
+  ["Chưa loại trừ khả năng chạm giới hạn vốn trong lúc mất kết nối. Giữ khóa.","A capital limit may have been reached while disconnected. New positions remain blocked.","Es posible que se haya alcanzado el límite de capital. Se mantiene el bloqueo.","断线期间可能触及资金限制。继续禁止开新仓。","切断中に資金上限に達した可能性があるため、新規建玉を制限します。"],
+  ["Đang tạm dừng theo yêu cầu. Chưa đối chiếu gián đoạn MT5.","Paused by user. MT5 interruption pending review.","Pausado por el usuario. Interrupción de MT5 pendiente de revisión.","用户已暂停。MT5 中断待核对。","ユーザーが一時停止しました。MT5 切断は確認待ちです。"],
+  ["Đã đối chiếu lệnh. Chủ dự án cho phép riêng lần thiếu tick này.","Trade reconciled. The owner approved this missing tick only.","Operación conciliada. El propietario autorizó solo este tick ausente.","交易已核对。所有者仅批准了本次缺失的报价。","取引照合済み。今回の欠落ティックのみ承認されました。"],
+  ["Đã đối chiếu tick và lịch sử khớp với MT5.","Ticks and fills verified against MT5.","Ticks y ejecuciones verificados con MT5.","已与 MT5 核对报价和成交历史。","ティックと約定履歴を MT5 と照合しました。"],
   ["Chờ giá","Awaiting price","Sin precio","等待价格","価格待ち"],
   ["Chờ kết nối","Waiting for connection","Esperando conexión","等待连接","接続待ち"],
   ["Chờ dữ liệu từ MT5","Waiting for MT5 data","Esperando datos de MT5","等待 MT5 数据","MT5 データ待ち"],

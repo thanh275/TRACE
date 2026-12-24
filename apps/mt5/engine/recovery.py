@@ -17,7 +17,7 @@ def begin(j,d,latest):
     name="incident:"+d["session"]
     locks=sorted(HARD.intersection(d["locks"]))
     old=j.get(name)
-    if old and old["locks"]==locks and old["id"] not in (d.get("resolved_flag"),d.get("resolved_close"),d.get("resolved_stop")):
+    if old and old["locks"]==locks and old["id"] not in (d.get("resolved_flag"),d.get("resolved_close"),d.get("resolved_stop"),d.get("resolved_gap")):
         return old
     trades=[r for r in demo_rows(j,d["source"],limit=50) if r["session"]==d["session"]]
     losses=[r for r in trades if r["net"] is not None and r["net"]<0]
@@ -439,4 +439,181 @@ def settle_flag(control,a,g,market):
     control.persist()
     j.event("recovery","Đã đối chiếu cờ tick, nến M1 và chỉ báo. Phiên Demo vẫn tạm dừng.",
             dict(matches=2),evidence)
+    return True
+
+
+def gap_scope(d,case):
+    """Optional owner consent for one sealed, already-recorded incident only."""
+    from .demo_learning import resume_scope
+    return digest(["owner-gap/1",resume_scope(d),case["id"],case["t"]])
+
+
+def _closed_trade(app,case):
+    """Bind the incident to exactly one completed, same-day Demo trade."""
+    j,d,a,g=app.j,app.d,app.account,app.guard
+    record=j.archive.load(case["id"])
+    incident=record.get("gap") or {}
+    if (case["locks"]!=["gap"] or case["id"]==d.get("resolved_gap") or
+            record["observed"]!=case["t"] or record["peak"]>d["peak"] or incident.get("threshold") or
+            any(record[k]!=d[k] for k in ("source","session","base","caps","locks"))):
+        return None
+    rows=demo_rows(j,d["source"],limit=1)
+    if not rows or not record["orders"]:
+        return None
+    v=rows[0]
+    original=record["orders"][0]
+    if (not v.get("learning") or v["id"]!=original["id"] or v["id"]!=g["decision"]
+            or v["session"]!=d["session"] or v["position"]!=g["position"]
+            or v["status"]!="closed" or v["state"]!="filled" or len(v["fills"])!=2
+            or v["side"] not in (-1,1) or original["status"] not in ("open","closed")
+            or record["unresolved"]!=int(original["status"]=="open")
+            or not original["fills"] or original["fills"]!=v["fills"][:len(original["fills"])]):
+        return None
+    first,last=v["fills"]
+    if (first["entry"]!=0 or last["entry"]!=1 or first["order"]!=g["order"] or
+            first["id"]!=v["id"] or first.get("origin")!="DEAL_REASON_EXPERT" or
+            last.get("origin") not in ("DEAL_REASON_SL","DEAL_REASON_TP","DEAL_REASON_EXPERT") or
+            first["side"]!=int(v["side"]<0) or last["side"]!=1-first["side"] or
+            any(f["session"]!=d["session"] or f["position"]!=g["position"] or f["volume"]!=v["volume"]
+                or f["swap"] or f["commission"] or f["fee"] for f in (first,last))):
+        return None
+    start,end=first["time"]//1000,last["time"]//1000
+    if (v["offset"]!=0 or abs(a["server_time"]-a["utc"])>1 or
+            not start//86400==end//86400==d["day"] or not first["time"]<last["time"] or
+            abs(g["last_deal_utc"]-end)>1 or not start<=case["t"]<=end+6 or
+            not d["proof"]["approved_at"]<=start or start>v["created"]+5 or
+            j.db.execute("SELECT count(*) FROM fills WHERE src=? AND t>=?",
+                         (d["source"],first["time"])).fetchone()[0]!=2):
+        return None
+    unit=v["volume"]*a["contract"]*v["side"]
+    basis=record["balance"]-(v["net"] if original["status"]=="closed" else 0)
+    if (abs(a["tick_value"]/a["tick_size"]-a["contract"])>1e-6 or
+            abs(basis+v["net"]-a["balance"])>=.005 or
+            abs((last["price"]-first["price"])*unit-v["net"])>.005001):
+        return None
+    return first,last,basis,unit,incident
+
+
+def _replay_gap(app,case,trade,t):
+    """Verify the entire exposure, including repeated disconnects, without inventing prices."""
+    from .quotes import complete
+    first,last,basis,unit,incident=trade
+    d,a,m=app.d,app.account,app.market
+    begin=first["time"]//60000*60
+    stop=last["time"]//60000*60+60
+    if stop>a["server_time"]:
+        app.gap_note="Đã đóng vị thế. Chờ nến M1 cuối cùng đóng để đối chiếu tick."
+        return None
+    if stop-begin>482*60:
+        return None
+    bars=m.slice(a,(stop-begin)//60,stop)
+    if [b[0] for b in bars]!=list(range(begin,stop,60)) or sum(b[5] for b in bars)>200000:
+        return None
+    high=max(d["peak"],basis)
+    low=min(basis,a["equity"])
+    missing=None
+    count=0
+    for bar in bars:
+        minute=bar[0]
+        ticks=m.ticks(a,minute*1000,(minute+60)*1000,25001)
+        if not complete(bar,ticks):
+            app.gap_note="Đã đóng vị thế. Đang đọc bù tick và đối chiếu nến M1 với MT5."
+            if not 0<=len(ticks)<bar[5]<=25000 or app.info.get("repair_minutes"):
+                return None
+            # Prefer broker history. An incomplete minute is never marked complete.
+            if m.repair(app.terminal,a,minute,t):
+                app.j.event("recovery","Đã đọc bù tick cho phiên bị gián đoạn.",dict(minute=minute))
+                return None
+            grant=app.receipt.get("gap_release")
+            if (not grant or grant!=gap_scope(d,case) or missing is not None or
+                    not incident.get("uncertain") or not incident.get("exposure") or
+                    not minute<=incident["start"]<=incident["end"]<minute+60 or
+                    bar[5]-len(ticks)!=1 or not ticks or
+                    not complete((*bar[:5],len(ticks)),ticks) or
+                    not 0<=t-app.receipt["build_time"]<=1800):
+                return None
+            pending=m.repair_request
+            if not pending or pending[:2]!=(d["source"],minute) or t-pending[2]<10:
+                return None
+            missing=minute
+        for stamp,_,bid,ask,_ in ticks:
+            if first["time"]<=stamp<=last["time"]:
+                equity=basis+unit*((bid if unit>0 else ask)-first["price"])
+                high=max(high,equity)
+                low=min(low,equity)
+                count+=1
+    # Bound all possible orderings, including an unobserved peak before the low.
+    high=round(high,2)
+    if not count or low-.01<=high*.7 or d["day_base"]-low+.01>=d["caps"]["daily"]:
+        app.gap_note="Chưa loại trừ khả năng chạm giới hạn vốn trong lúc mất kết nối. Giữ khóa."
+        return None
+    return dict(peak=high,minimum=round(low,2),ticks=count,owner_minute=missing,end=last["time"])
+
+
+def settle_gap(app,t):
+    """Only clear a lone technical gap after flatness, replay and fresh EA confirmation."""
+    from . import demo_learning,demo_frames
+    from .terminal import bind,write_line
+    d,a,g,j=app.d,app.account,app.guard,app.j
+    prior=getattr(app,"gap_sample",None)
+    app.gap_sample=None
+    app.gap_note="Chờ đối chiếu đúng phiên MT5, lịch sử khớp và dữ liệu giá sau gián đoạn."
+    if d["exposure"]:
+        app.gap_note="MT5 từng mất kết nối khi có vị thế. Giữ bảo vệ và chờ vị thế đóng để đối chiếu."
+    if (app.offline or app.control.broken or not app.available_space or not app.settings["research"]
+            or d["locks"]!=["gap"] or d["paused"] or d["pending"] or d["gap"] or d["exposure"]
+            or d.get("settling") or app.link.message or not demo_learning.active(d)
+            or not demo_learning.allowed(a) or not matches(d,a,g) or not demo_learning.build_allowed(app)
+            or not d["proof"]["accepted"] or not g["learning"] or not a["fresh"] or a["foreign"]
+            or a["positions"] or a["orders"] or a["balance"]!=a["equity"] or a["balance"]!=d["balance"]
+            or g["lock"] not in ("gap","ok") or not g["flat"] or not g["ready"] or not g["enabled"]
+            or not g["history"] or not g["paused"] or g["result"]!="filled" or g["peak"]!=d["peak"]
+            or g["day_key"]!=d["day"] or d["day"]!=a["server_time"]//86400 or g["day_base"]!=d["day_base"]
+            or any(g[k] for k in ("drawdown","cash_changed","owned","orders","pending","closing","foreign"))
+            or app.quality.get("state")!="ok" or app.info.get("conflicts",1) or j.archive.checking
+            or not all(-1<=t-s<=3 for s in (a["utc"],g["utc"],g["beat"],app.last_snapshot))):
+        return False
+    if g.get("revision")!="23.17":
+        app.gap_note="Chờ MT5 nạp TraceGuard 23.17 để xác nhận sau gián đoạn."
+        return False
+    case=j.get("incident:"+d["session"])
+    if not case:
+        return False
+    try:
+        trade=_closed_trade(app,case)
+        report=trade and _replay_gap(app,case,trade,t)
+    except (ValueError,TypeError,KeyError,IndexError,OSError):
+        return False
+    if not report:
+        return False
+    key=(case["id"],g["boot"],g["continuous_since"],g["decision"],g["position"],d["epoch"],
+         d["balance"],digest(report))
+    sample=(a["utc"],a["tick_ms"],g["utc"],g["beat"])
+    app.gap_note="Đã đối chiếu lịch sử. Chờ báo giá mới và TraceGuard xác nhận."
+    if not prior or prior[0]!=key or not 0<=t-prior[1][0]<=8:
+        app.gap_sample=(key,sample)
+        return False
+    if not all(y>x for x,y in zip(prior[1],sample)):
+        app.gap_sample=prior if all(y>=x for x,y in zip(prior[1],sample)) else None
+        return False
+    if not demo_frames.reopen(j,a,d,app.frames.profiles):
+        return False
+    if g["lock"]=="gap":
+        write_line(app.terminal.folder/"gap.tsv",bind(a,d)+[g["proof"],g["decision"],g["position"],
+                   g["boot"],g["continuous_since"],report["end"],t,report["peak"],d["day"],"settled-gap"])
+        app.gap_sample=(key,sample)
+        return False
+    if g["liquidate"] or g["peak"]<report["peak"]:
+        return False
+    # 'ok' may also be a Mac-only interruption or a restart after the EA persisted.
+    evidence=j.archive.store(dict(incident=case["id"],observed=t,**report))
+    d["locks"].remove("gap")
+    d.update(resolved_gap=case["id"],epoch=d["epoch"]+1)
+    if d.get("last_gap"):
+        d["last_gap"]=dict(d["last_gap"],uncertain=False,reconciled=True,
+                           owner_exception=report["owner_minute"] is not None)
+    app.control.persist()
+    app.next_scan=True
+    app.gap_note=""
+    j.event("recovery","Đã đối chiếu sau mất kết nối và gỡ riêng khóa gián đoạn.",report,evidence)
     return True

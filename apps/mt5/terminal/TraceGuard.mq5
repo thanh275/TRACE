@@ -1,5 +1,5 @@
 #property strict
-#property version "23.16"
+#property version "23.17"
 #property description "TRACE | Demo only | inert until explicit account, protection and risk approval"
 #include "TraceCommon.mqh"
 #include "TraceGate.mqh"
@@ -21,6 +21,7 @@ long lastManage=0;
 bool adjusting=false;
 double targetSL=0,protectedSL=0,targetTP=0;
 long holdSeconds=480;
+long reconnectedAt=0;
 
 bool ValidFrame(long m){ return m==1 || m==5 || m==15 || m==30 || m==60; }
 int bySide=0;
@@ -177,7 +178,7 @@ void Block(string why)
    // A missing or weaker stop on a verified AI position remains a close obligation.
    if(why=="emergency" || why=="sl") liquidate=true;
    if(why=="cash") cashChanged=true;
-   if(lockReason=="ok" || why=="drawdown" || why=="storage" ||
+   if(lockReason=="ok" || lockReason=="gap" || why=="drawdown" || why=="storage" ||
       (why=="emergency" && !drawdown)) lockReason=why;
 }
 
@@ -466,6 +467,55 @@ bool ReleaseStop()
    return true;
 }
 
+// Accept only a fresh reconciliation of this closed position. The Mac keeps its
+// own lock until it sees our persisted acknowledgement and another Reader sample.
+bool ReleaseGap()
+{
+   if(lockReason!="gap" || !paused || !ReadyToSend() || !diskOK || disconnected ||
+      !historyOK || forceHistory || drawdown || dayLock || cashChanged || exposed ||
+      foreign || unverified || adjusting || remainingOrder || closeInFlight || exitOrder ||
+      PositionsTotal()!=0 || OrdersTotal()!=0 || learningLot<=0 || result!="filled" ||
+      !positionID || !entryOrder || !HexText(decision,20) || lastDeal<=0 ||
+      AccountInfoString(ACCOUNT_SERVER)!="Exness-MT5Trial14" || asset!="XAUUSD") return false;
+   string v[];
+   string r[];
+   long utc=(long)TimeGMT();
+   if(!Line("gap.tsv",v,14) || v[3]!=session || v[4]!=proof || v[5]!=decision ||
+      (ulong)StringToInteger(v[6])!=positionID || StringToInteger(v[7])!=boot ||
+      StringToInteger(v[8])!=continuousSince || StringToInteger(v[9])!=lastDeal ||
+      StringToInteger(v[12])!=dayKey || v[13]!="settled-gap" ||
+      !Line("run.tsv",r,8) || r[3]!=session || r[5]!="pause") return false;
+   long stamp=StringToInteger(v[10]), heartbeat=StringToInteger(r[4]);
+   double high=StringToDouble(v[11]);
+   if(stamp<=continuousSince || stamp<boot || stamp>utc+1 || utc-stamp>4 ||
+      heartbeat<boot || heartbeat>utc+1 || utc-heartbeat>3 || heartbeat<stamp-1 ||
+      !MathIsValidNumber(high) || high<peak || TraceAtDrawdown(high,AccountInfoDouble(ACCOUNT_EQUITY))) return false;
+   // Re-read history after the request. No release on newly arrived deals.
+   long finalDeal=lastDeal;
+   forceHistory=true;
+   historyOK=Reconcile();
+   if(!historyOK || lastDeal!=finalDeal || lockReason!="gap" || foreign || cashChanged ||
+      drawdown || dayLock || !diskOK || !ReadyToSend() || (long)TimeTradeServer()/86400!=dayKey ||
+      PositionsTotal()!=0 || OrdersTotal()!=0 || (long)TimeGMT()-stamp>4) return false;
+   double opened=0,closed=0;
+   for(int i=HistoryDealsTotal()-1;i>=0;i--){
+      ulong ticket=HistoryDealGetTicket(i);
+      if(!ticket) return false;
+      if((ulong)HistoryDealGetInteger(ticket,DEAL_POSITION_ID)!=positionID) continue;
+      long entry=HistoryDealGetInteger(ticket,DEAL_ENTRY);
+      if(entry==DEAL_ENTRY_IN && (ulong)HistoryDealGetInteger(ticket,DEAL_ORDER)==entryOrder)
+         opened+=HistoryDealGetDouble(ticket,DEAL_VOLUME);
+      else if(entry==DEAL_ENTRY_OUT && HistoryDealGetInteger(ticket,DEAL_TIME_MSC)==finalDeal)
+         closed+=HistoryDealGetDouble(ticket,DEAL_VOLUME);
+      else return false;
+   }
+   if(opened<=0 || MathAbs(opened-closed)>1e-8 || MathAbs(opened-expectedVolume)>1e-8) return false;
+   peak=high;
+   lockReason="ok"; liquidate=false;
+   if(!Persist()){ Block("storage"); diskOK=false; return false; }
+   return true;
+}
+
 void Monitor()
 {
    if(session=="-" || !Bound()) return;
@@ -475,6 +525,7 @@ void Monitor()
    if(utc-lastObserved>6 || utc<lastObserved-1) disconnected=true;
    if(disconnected){
       continuousSince=utc;
+      reconnectedAt=utc;
       if(!historyOK){ paused=true; }
       else{
          long lastUtc=lastDeal/1000-((long)TimeTradeServer()-utc);
@@ -602,6 +653,9 @@ void CheckSignal()
       decision=r[7]; created=ts; strategy=r[6]; entryOrder=positionID=0;
       result="rejected"; retcode=0; rejection="expired"; checkedPrice=0; Persist(); return;
    }
+   // The old heartbeat and a still-valid request can survive a sub-second outage.
+   // Expire that request normally above. Never execute it on the new feed.
+   if(ts<=reconnectedAt || beat<=reconnectedAt) return;
    if(paused || !SafeOpen() || r[6]!=chosen || !TraceIsFresh((long)TimeGMT(),ts,until,created,boot)) return;
    long minutes=timed?StringToInteger(r[13]):1;
    double rr=timed?StringToDouble(r[14]):0;
@@ -735,7 +789,7 @@ void Publish()
        lock,Num(peak),Num(dayBase),decision,result,entryOrder,positionID,(int)reportedReady,(int)paused,
        (int)foreign,(int)cashChanged,lastUtc,(int)closeInFlight,lastStop,retcode,boot,(int)unverified,
        (int)liquidate,beat,(int)drawdown,proof,continuousSince,dayKey,(learningLot>0?"learn-size-v1":"brackets-v3"),
-       "23.16",result=="rejected"?rejection:"-",Num(checkedPrice),
+       "23.17",result=="rejected"?rejection:"-",Num(checkedPrice),
        TerminalInfoInteger(TERMINAL_PING_LAST),checkElapsed,sendElapsed);
    int n=0;
    for(int i=0;i<PositionsTotal();i++){
@@ -804,7 +858,7 @@ void OnTimer()
       if(InpEnableDemo && diskOK && !disconnected && Arm()) historyOK=Reconcile();
       StopRequests();
       Monitor();
-      if(session!="-" && !ReleaseStop()){ ManagePosition(); OpenSignal(); }
+      if(session!="-" && !ReleaseStop() && !ReleaseGap()){ ManagePosition(); OpenSignal(); }
    }
    if(ms-lastPublish>=400){ Publish(); lastPublish=ms; }
 }

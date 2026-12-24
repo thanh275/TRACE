@@ -1168,7 +1168,7 @@ function settings(){
 function interruption(s){
  const gap=s.interruption;
  if(!gap)return "";
- const outcome=s.gap?"Đang chờ đối chiếu.":gap.uncertain?"Chưa xác minh được toàn bộ rủi ro trong khoảng này.":gap.continuous?"EA xác nhận giám sát liên tục.":"Đã đối chiếu, chưa thấy rủi ro trong khoảng này.";
+ const outcome=s.gap?"Đang chờ đối chiếu.":gap.owner_exception?"Đã đối chiếu lệnh. Chủ dự án cho phép riêng lần thiếu tick này.":gap.reconciled?"Đã đối chiếu tick và lịch sử khớp với MT5.":gap.uncertain?"Chưa xác minh được toàn bộ rủi ro trong khoảng này.":gap.continuous?"EA xác nhận giám sát liên tục.":"Đã đối chiếu, chưa thấy rủi ro trong khoảng này.";
  return fold(s.gap?"Đang gián đoạn":"Gián đoạn gần nhất",kv([["Bắt đầu",date(gap.start,true)],["Nhận lại tín hiệu",gap.end?date(gap.end,true):"Đang chờ"],["Có rủi ro đã biết",gap.exposure?"Có":"Chưa ghi nhận"]])+para(outcome));
 }
 function checks(reasons=S.preflight){

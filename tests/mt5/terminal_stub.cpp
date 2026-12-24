@@ -326,7 +326,7 @@ static void signal(){
     string born=to_string(clockSeconds);
     put("run",born+"\trun\t"+model+"\t1");
     string values=scenario.find("sell_")==0?"-1\t0.1\t2500.00\t2502.00\t2496.00":"1\t0.1\t2500.20\t2498.00\t2504.00";
-    if(scenario=="learn")values="1\t0.01\t2500.20\t2498.00\t2504.00";
+    if(scenario=="learn" || scenario=="learn_gap")values="1\t0.01\t2500.20\t2498.00\t2504.00";
     if(scenario.find("learn_size")==0){
         string cap=scenario=="learn_size_low"?"24.00000000":scenario=="learn_size_high"?"101.00000000":"25.00000000";
         string binding=scenario=="learn_size_other"?string(64,'0'):evidence;
@@ -445,6 +445,13 @@ int main(int argc,char **argv){
     assert(FileOpen(TRACE_DIR+"one-writer.lock",FILE_WRITE|FILE_BIN)==INVALID_HANDLE);
     clockSeconds++;
     signal();
+    if(scenario=="quick_drop"){
+        connected=false;OnTimer();clockSeconds++;connected=true;OnTimer();
+        assert(!sentBuys && lockReason=="ok");
+        clockSeconds+=3;OnTimer();
+        assert(!sentBuys && result=="rejected" && rejection=="expired");
+        return 0;
+    }
     if(scenario=="slow"||scenario=="stale_intent")clockSeconds+=5;
     if(scenario=="no_history"){historyAvailable=false;forceHistory=true;}
     if(scenario=="invalid")marginFree=0;
@@ -471,6 +478,29 @@ int main(int argc,char **argv){
         else {assert(sentBuys==0);
             assert(rejection==(scenario=="learn_size_low"?"adverse":scenario=="learn_size_high"?"budget":"scope"));
         }
+        return 0;
+    }
+    if(scenario=="learn_gap"){
+        assert(sentBuys==1 && heldLots==.01);
+        clockSeconds+=2;OnTimer();
+        connected=false;OnTimer();clockSeconds+=2;connected=true;OnTimer();
+        assert(lockReason=="gap" && paused && !sentCloses);
+        auto reconcile=[&](string key,long stamp){
+            put("run",to_string(clockSeconds)+"\tpause\t"+model+"\t1");
+            put("gap",evidence+"\t"+key+"\t500\t"+to_string(boot)+"\t"+to_string(continuousSince)+
+                "\t"+to_string(lastDeal)+"\t"+to_string(stamp)+"\t10001.00\t"+to_string(dayKey)+"\tsettled-gap");
+            OnTimer();
+        };
+        reconcile(id,clockSeconds);assert(lockReason=="gap" && !sentCloses);
+        for(int i=0;i<480;i++){clockSeconds++;OnTimer();}
+        assert(sentCloses==1 && PositionsTotal()==0 && !closeInFlight && lockReason=="gap");
+        reconcile(string(20,'a'),clockSeconds);assert(lockReason=="gap");
+        reconcile(id,clockSeconds-8);assert(lockReason=="gap");
+        dayLock=true;reconcile(id,clockSeconds);assert(lockReason=="gap");dayLock=false;
+        reconcile(id,clockSeconds);
+        assert(lockReason=="ok" && paused && !liquidate && sentBuys==1 && peak==10001);
+        assert(Restore() && lockReason=="ok" && peak==10001 && session==era);
+        Block("gap");Block("ambiguous");assert(lockReason=="ambiguous");
         return 0;
     }
     if(scenario=="learn"){assert(sentBuys==1 && heldLots==.01);return 0;}
