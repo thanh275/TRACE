@@ -40,6 +40,7 @@ def receipt():
         return dict({k:data[k] for k in ("protection","tests","terminal_local_only","compiled","build_time","wire")},
                     resume=read_bytes(base/"demo-resume",64).decode("ascii") if "demo-resume" in data["files"] else None,
                     sizing=read_bytes(base/"demo-sizing",64).decode("ascii") if "demo-sizing" in data["files"] else None,
+                    volume_review=read_bytes(base/"volume-review",64).decode("ascii") if "volume-review" in data["files"] else None,
                     gap_release=read_bytes(base/"owner-gap-release",64).decode("ascii") if "owner-gap-release" in data["files"] else None,
                     release=read_bytes(base/"owner-stop-release",64).decode("ascii") if "owner-stop-release" in data["files"] else None,
                     calendar=data["files"]["terminal/TraceCalendar.ex5"])

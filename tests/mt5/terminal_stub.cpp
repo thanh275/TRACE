@@ -38,7 +38,7 @@ DEAL_COMMENT,DEAL_COMMISSION,DEAL_ENTRY,DEAL_FEE,DEAL_MAGIC,DEAL_ORDER,DEAL_POSI
 DEAL_PROFIT,DEAL_REASON,DEAL_SWAP,DEAL_SYMBOL,DEAL_TIME_MSC,DEAL_TYPE,DEAL_TYPE_COMMISSION,
 DEAL_TYPE_COMMISSION_DAILY,DEAL_TYPE_COMMISSION_MONTHLY,DEAL_VOLUME,
 POSITION_IDENTIFIER,POSITION_MAGIC,POSITION_SL,POSITION_TP,POSITION_SYMBOL,POSITION_TYPE,POSITION_VOLUME,
-ORDER_TYPE,ORDER_COMMENT,ORDER_SYMBOL,ORDER_MAGIC,ORDER_TYPE_BUY,ORDER_TYPE_SELL,ORDER_TYPE_BUY_LIMIT,
+ORDER_POSITION_ID,ORDER_REASON,ORDER_REASON_SL,ORDER_REASON_TP,ORDER_REASON_SO,ORDER_TYPE,ORDER_COMMENT,ORDER_SYMBOL,ORDER_MAGIC,ORDER_TYPE_BUY,ORDER_TYPE_SELL,ORDER_TYPE_BUY_LIMIT,
 ORDER_TYPE_SELL_STOP_LIMIT,ORDER_STATE,ORDER_STATE_FILLED,ORDER_STATE_CANCELED,ORDER_STATE_REJECTED,ORDER_STATE_EXPIRED,
 TRADE_ACTION_DEAL,TRADE_ACTION_SLTP,TRADE_ACTION_REMOVE,TRADE_RETCODE_CLIENT_DISABLES_AT,TRADE_RETCODE_DONE,TRADE_RETCODE_DONE_PARTIAL,
 TRADE_RETCODE_INVALID,TRADE_RETCODE_INVALID_FILL,TRADE_RETCODE_INVALID_PRICE,TRADE_RETCODE_INVALID_STOPS,
@@ -199,7 +199,8 @@ long HistoryDealGetInteger(ulong ticket,int key){
     if(key==DEAL_TYPE)return d.type==ORDER_TYPE_BUY?DEAL_TYPE_BUY:DEAL_TYPE_SELL;
     if(key==DEAL_ENTRY)return d.position>0?DEAL_ENTRY_OUT:DEAL_ENTRY_IN;
     if(key==DEAL_ORDER)return d.order;
-    if(key==DEAL_POSITION_ID)return 500;
+    if(key==DEAL_POSITION_ID)return d.comment=="outside"?999:500;
+    if(key==DEAL_REASON && d.position && scenario.find("learn_book")==0)return DEAL_REASON_SL;
     if(key==DEAL_MAGIC)return d.magic;
     return 0;
 }
@@ -226,22 +227,30 @@ bool HistoryOrderGetDouble(ulong ord,int k,double &value){
     }
     return k==ORDER_VOLUME_CURRENT;
 }
-int OrdersTotal(){return pendingServer?1:0;}
+static bool independent=false, stopOrder=false, externalSelected=false;
+int OrdersTotal(){return pendingServer||independent||stopOrder?1:0;}
 bool OrderSelect(ulong order){return order==201 && pendingServer;}
-ulong OrderGetTicket(int){return pendingServer?201:0;}
+ulong OrderGetTicket(int){return stopOrder?202:independent?999:pendingServer?201:0;}
 long OrderGetInteger(int k){
-    if(k==ORDER_TYPE)return ORDER_TYPE_BUY_LIMIT;
+    if(k==ORDER_POSITION_ID && stopOrder)return 500;
+    if(k==ORDER_REASON && stopOrder)return ORDER_REASON_SL;
+    if(k==ORDER_TYPE)return stopOrder?ORDER_TYPE_SELL:ORDER_TYPE_BUY_LIMIT;
+    if(k==ORDER_MAGIC && independent)return 0;
     if(k==ORDER_MAGIC)return scenario=="outside_order"?0:2100221226;
     return 0;
 }
 string OrderGetString(int k){return k==ORDER_SYMBOL?_Symbol:"T"+string(20,'d');}
-int PositionsTotal(){return heldLots>1e-8?1:0;}
-ulong PositionGetTicket(int){return PositionsTotal()?501:0;}
-bool PositionSelectByTicket(ulong ticket){return PositionsTotal()&&ticket==501;}
+int PositionsTotal(){return (heldLots>1e-8?1:0)+(independent?1:0);}
+ulong PositionGetTicket(int i){
+    externalSelected=independent&&i==0;
+    return externalSelected?999:heldLots>1e-8?501:0;
+}
+bool PositionSelectByTicket(ulong ticket){externalSelected=ticket==999;return externalSelected?independent:heldLots>1e-8&&ticket==501;}
 double PositionGetDouble(int k){return k==POSITION_SL?heldSL:k==POSITION_TP?wireTP:k==POSITION_PRICE_OPEN?wireEntry:heldLots;}
 string PositionGetString(int){return _Symbol;}
 long PositionGetInteger(int k){
-    if(k==POSITION_IDENTIFIER)return 500;
+    if(k==POSITION_IDENTIFIER)return externalSelected?999:500;
+    if(k==POSITION_MAGIC&&externalSelected)return 0;
     if(k==POSITION_TIME_MSC)return (clockSeconds-1)*1000;
     if(k==POSITION_MAGIC)return manual?0:2100221226;
     return scenario.find("sell_")==0?POSITION_TYPE_SELL:POSITION_TYPE_BUY;
@@ -326,7 +335,7 @@ static void signal(){
     string born=to_string(clockSeconds);
     put("run",born+"\trun\t"+model+"\t1");
     string values=scenario.find("sell_")==0?"-1\t0.1\t2500.00\t2502.00\t2496.00":"1\t0.1\t2500.20\t2498.00\t2504.00";
-    if(scenario=="learn" || scenario=="learn_gap")values="1\t0.01\t2500.20\t2498.00\t2504.00";
+    if(scenario=="learn" || scenario=="learn_gap" || scenario.find("learn_book")==0)values="1\t0.01\t2500.20\t2498.00\t2504.00";
     if(scenario.find("learn_size")==0){
         string cap=scenario=="learn_size_low"?"24.00000000":scenario=="learn_size_high"?"101.00000000":"25.00000000";
         string binding=scenario=="learn_size_other"?string(64,'0'):evidence;
@@ -445,6 +454,23 @@ int main(int argc,char **argv){
     assert(FileOpen(TRACE_DIR+"one-writer.lock",FILE_WRITE|FILE_BIN)==INVALID_HANDLE);
     clockSeconds++;
     signal();
+    if(scenario=="learn_book" || scenario=="learn_book_netting"){
+        independent=true;
+        OnTimer();
+        if(scenario=="learn_book_netting"){assert(!sentBuys && lockReason=="foreign");return 0;}
+        assert(sentBuys==1 && !cancels && lockReason=="ok");
+        OnTimer();assert(positionID==500 && !unverified && !foreign);
+        auto other=deals[0];other.magic=0;other.order=888;other.comment="outside";
+        deals.push_back(other);times.push_back(++clockSeconds);
+        other.position=999;other.order=0;other.type=ORDER_TYPE_SELL;
+        deals.push_back(other);times.push_back(++clockSeconds);
+        forceHistory=true;OnTimer();
+        assert(lastDeal==times[0]*1000 && lockReason=="ok" && !sentCloses);
+        assert(filesystem.at(TRACE_DIR+"deals.tsv").find("end\t2")!=string::npos);
+        put("halt",to_string(clockSeconds)+"\temergency\t"+string(32,'a')+"\t0\t0\t0");
+        OnTimer();OnTimer();assert(sentCloses==1 && !cancels && PositionsTotal()==1 && independent && lockReason=="emergency");
+        return 0;
+    }
     if(scenario=="quick_drop"){
         connected=false;OnTimer();clockSeconds++;connected=true;OnTimer();
         assert(!sentBuys && lockReason=="ok");
@@ -478,6 +504,24 @@ int main(int argc,char **argv){
         else {assert(sentBuys==0);
             assert(rejection==(scenario=="learn_size_low"?"adverse":scenario=="learn_size_high"?"budget":"scope"));
         }
+        return 0;
+    }
+    if(scenario=="learn_book_sl"){
+        OnTimer();assert(positionID==500 && !unverified);
+        stopOrder=true;OnTimer();
+        assert(lockReason=="ok" && !foreign && !cancels && !sentCloses);
+        auto stop=deals[0];stop.type=ORDER_TYPE_SELL;stop.magic=0;stop.position=501;stop.order=202;
+        stop.comment="sl";deals.push_back(stop);times.push_back(++clockSeconds);
+        heldLots=0;forceHistory=true;OnTimer();assert(lockReason=="ok" && exposed);
+        stopOrder=false;OnTimer();assert(!exposed && lockReason=="ok");
+        Block("foreign");Persist();
+        clockSeconds++;
+        put("run",to_string(clockSeconds)+"\tpause\t"+model+"\t1");
+        string auth=evidence+"\t"+id+"\t500\t"+to_string(boot)+"\t"+to_string(continuousSince)+"\t"+to_string(lastDeal)+"\t";
+        put("protect",auth+to_string(clockSeconds-10)+"\t10000\t"+to_string(dayKey)+"\tsettled-protection");
+        OnTimer();assert(lockReason=="foreign");
+        put("protect",auth+to_string(clockSeconds)+"\t10000\t"+to_string(dayKey)+"\tsettled-protection");
+        OnTimer();assert(lockReason=="ok" && paused && !sentCloses && sentBuys==1);
         return 0;
     }
     if(scenario=="learn_gap"){

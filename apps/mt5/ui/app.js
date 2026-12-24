@@ -1249,6 +1249,7 @@ function tradeView(){
   ${s.redeliver?request("redeliver","Gửi lại phê duyệt phiên"):""}
   ${locked&&s.enabled?btn("investigate","Điều tra và thử phục hồi"):""}
   ${locked&&!s.enabled&&!s.broken?request("reset_stop","Gỡ dừng cục bộ"):""}</div></div>`;
+ if(a?.outside_positions||a?.outside_orders)live+=para(`Ngoài TRACE · Vị thế ${a.outside_positions} · Lệnh chờ ${a.outside_orders}`);
  if(a)live+=`<div class="three">${[["Giá trị tài khoản",a.equity],["Số dư",a.balance],["Đỉnh phiên",s.peak||null]].map(([label,v])=>`<div class="panel card"><p>${label}</p><div class="metric num">${money(v)} <small>USD</small></div></div>`).join("")}</div>`;
  if(a?.positions.length){
   live+=titled("Vị thế từ MT5",table(["Mã vị thế","Hướng","Khối lượng","Cắt lỗ","Chốt lời","Lãi lỗ thả nổi"],a.positions.map(x=>
@@ -1365,7 +1366,7 @@ function approval(standard=false,proposal=null){
   return;
  }
  const s=S.safety,x=S.offer,a=S.account;
- let body=`${para("Chỉ dùng tài khoản Demo dành riêng cho TRACE. Mọi thao tác thay quyền cần xác nhận của anh.")}
+ let body=`${para("Trên Trial14 hedging, TRACE chỉ quản lý lệnh của mình. Giới hạn vốn vẫn tính trên cả tài khoản Demo.")}
   ${kv([["Máy chủ",a?.server],["Mã tài khoản rút gọn",a?.alias],["Vốn quan sát · USD",money(a?.equity)],["Phiên vốn",s.session||"Chưa mở"]])}
   ${capitalNotice(a,s)}${feeNotice(a)}${kv(profileFields(S.profile))}
   <h3>Ba giới hạn rủi ro</h3>${s.caps?kv([["Mỗi vị thế",money(s.caps.position)+" USD"],["Tổng rủi ro",money(s.caps.total)+" USD"],["Lỗ ngày",money(s.caps.daily)+" USD"]]):""}`;

@@ -14,7 +14,7 @@ Use the globe beside the status badge to switch languages. To configure an AI pr
 
 ## Quick start
 
-Use an Apple Silicon Mac with macOS 13 or newer, Xcode Command Line Tools, Node.js and the standard [MetaTrader 5 installation](https://www.metatrader5.com/en/terminal/help/start_advanced/install_mac). Open MT5, sign in to a dedicated Exness USD Demo account and select XAUUSD in Market Watch. Close MT5 normally for first-run history startup.
+Use an Apple Silicon Mac with macOS 13 or newer, Xcode Command Line Tools, Node.js and the standard [MetaTrader 5 installation](https://www.metatrader5.com/en/terminal/help/start_advanced/install_mac). Open MT5, sign in to an Exness USD Demo account and select XAUUSD in Market Watch. Close MT5 normally for first-run history startup.
 
 ```sh
 git clone https://github.com/thanh27592/TRACE.git

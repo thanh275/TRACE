@@ -61,6 +61,24 @@ def valid_caps(caps):
            caps["position"]<=caps["total"] and caps["position"]<=caps["daily"]
 
 
+def trace_book(a,g):
+    """Scope tickets only. Equity, balance, margin and risk limits stay account-wide."""
+    from .demo_learning import allowed
+    if not allowed(a) or a.get("margin_mode")!="hedging" or (g and g.get("revision")!="23.18"):
+        return a
+    # A missing Guard still blocks execution. Independent tickets are not evidence
+    # of TRACE exposure during the interruption.
+    g=g or {}
+    ids={g.get("position"),*g.get("owned",[])}
+    tickets={g.get("order"),*g.get("orders",[])}
+    positions=[p for p in a["positions"] if p["ours"] or p["id"] in ids]
+    orders=[o for o in a["orders"] if o["ours"] or o["ticket"] in tickets]
+    return dict(a,positions=positions,orders=orders,
+                outside_positions=len(a["positions"])-len(positions),
+                outside_orders=len(a["orders"])-len(orders),
+                foreign=any(not (p["ours"] and p["gold"]) for p in positions+orders))
+
+
 def _closing(control,a,g):
     """The two MT5 producers commit separately. Never infer ownership from flatness.
 
@@ -105,7 +123,7 @@ def _closing(control,a,g):
             return False
     if (not a["positions"] and g["flat"] and not g.get("closing") and a["fresh"]
             and row["status"]=="closed" and row["net"] is not None and not g.get("cash_changed")
-            and abs(a["equity"]-a["balance"])<.005
+            and (a.get("outside_positions") or abs(a["equity"]-a["balance"])<.005)
             and row["fills"][-1]["time"]//1000-row["offset"]==g.get("last_deal_utc")):
         d["settled"]=key
         if d.pop("settling",None):
@@ -154,7 +172,7 @@ def gate(d,a,g,strategy):
        a["trade_mode"]!=4 or a["order_mode"] & 49 != 49:
         reasons.append("Thiếu giá mới, quyền giao dịch hoặc cắt lỗ máy chủ.")
     if a and (a["foreign"] or a["positions"] or a["orders"]):
-        reasons.append("Tài khoản chưa trống hoặc có lệnh ngoài AI.")
+        reasons.append("Còn vị thế hoặc lệnh cần đối chiếu với TRACE.")
     return reasons
 
 

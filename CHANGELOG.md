@@ -1,5 +1,25 @@
 # Changelog · Lịch sử thay đổi
 
+## 2319 · 24/12/2026
+
+**English**
+
+- An approved Demo recovery can verify a revised M1 tick count against two fresh, identical MT5 history pages. TRACE saves the original bar, checks every stored tick and waits for TraceGuard to confirm the protective close. The standard build includes no incident approval.
+
+**Tiếng Việt**
+
+- Khi có quyền khôi phục đúng sự cố, TRACE kiểm tra số tick M1 thay đổi bằng hai lần đọc lịch sử MT5 độc lập và giống nhau. TRACE lưu nến gốc, đối chiếu từng tick đã có và chờ TraceGuard xác nhận lệnh đóng bằng SL/TP. Bản dựng mặc định không kèm quyền gỡ khóa.
+
+## 2318 · 24/12/2026
+
+**English**
+
+- TraceGuard 23.18 separates independent Trial14 hedging orders from TRACE trades and identifies protective exits by position. [Limits and recovery](docs/EXECUTION.md)
+
+**Tiếng Việt**
+
+- TraceGuard 23.18 tách lệnh độc lập trên Trial14 hedging khỏi lệnh TRACE và nhận diện SL/TP theo mã vị thế. [Giới hạn và khôi phục](docs/EXECUTION.md#tiếng-việt)
+
 ## 2317 · 24/12/2026
 
 **English**

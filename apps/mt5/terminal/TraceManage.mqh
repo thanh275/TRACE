@@ -3,7 +3,7 @@
 void ManagePosition()
 {
    if(!ReadyToSend() || !historyOK || !diskOK || closeInFlight || unverified || liquidate ||
-      positionID==0 || PositionsTotal()!=1 || OrdersTotal()!=0 || foreign || decision=="-") return;
+      positionID==0 || !BookIs(1) || foreign || decision=="-") return;
    string r[];
    bool joint=Line("manage.tsv",r,16);
    if((!joint && !Line("manage.tsv",r,15)) || r[3]!=session || r[6]!=decision || r[7]!=strategy) return;

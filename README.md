@@ -8,17 +8,21 @@
 
 [Setup in English](docs/EN.md) · [Installation](docs/INSTALL.md) · [Architecture](docs/ARCHITECTURE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Changelog](CHANGELOG.md) · [Apache 2.0](LICENSE)
 
-> **Demo only.** Build 2317 supports XAUUSD on USD-denominated Exness MT5 Demo accounts. Direct learning is available only on Exness-MT5Trial14. Simulations and Demo results do not predict future returns. External AI services may charge for usage.
+> **Demo only.** Build 2319 supports XAUUSD on USD-denominated Exness MT5 Demo accounts. Direct learning is available only on Exness-MT5Trial14. Simulations and Demo results do not predict future returns. External AI services may charge for usage.
 
 ![AI activity dashboard in an isolated test session](docs/images/activity.png)
 
 *Each timeframe has its own status. Demo order entry is off in this test session.*
 
-**New in 2317** · After MT5 reconnects, TRACE discards stale signals. If a position was open during the interruption, TRACE waits for it to close and checks the trade history with TraceGuard 23.17 before considering a new entry. [When trading can resume](docs/EXECUTION.md)
+**New in 2319** · Before restoring an approved Demo session after an M1 tick count changes, TRACE saves the original candle and checks two fresh reads of MT5 history. [Recovery checks](CHANGELOG.md)
+
+**New in 2318** · Independent orders on Trial14 hedging can coexist with one TRACE position. [Ownership and account limits](docs/EXECUTION.md)
+
+**Reconnect in 2317** · After MT5 reconnects, TRACE discards stale signals. If a position was open during the interruption, TRACE waits for it to close and checks the trade history with TraceGuard 23.17 before considering a new entry. [When trading can resume](docs/EXECUTION.md)
 
 ## Quick start
 
-Use an Apple Silicon Mac running macOS 13 or later with Xcode Command Line Tools, Node.js and [MT5 for Mac](https://www.metatrader5.com/en/terminal/help/start_advanced/install_mac). Open MT5 and sign in to a dedicated Demo account. Then run the following commands in Terminal.
+Use an Apple Silicon Mac running macOS 13 or later with Xcode Command Line Tools, Node.js and [MT5 for Mac](https://www.metatrader5.com/en/terminal/help/start_advanced/install_mac). Open MT5 and sign in to a Demo account. Then run the following commands in Terminal.
 
 ```sh
 git clone https://github.com/thanh27592/TRACE.git
@@ -39,6 +43,10 @@ On first launch, TRACE builds the app and runs its tests. Follow the [MT5 setup 
 
 Run **Ollama** locally, sign in to **ChatGPT**, or use an **OpenAI, Claude, DeepSeek or Gemini** API key. [Compare provider options and costs in Vietnamese](docs/INSTALL.md#chọn-ai).
 
+## Support TRACE
+
+If TRACE helps your research, you can support its development through [Ko-fi](https://ko-fi.com/thanh2705) · [Donate.io.vn](https://donate.io.vn/nguyen-phuoc-thanh).
+
 ## For developers
 
 The current app lives in [apps/mt5](apps/mt5). The [architecture guide](docs/ARCHITECTURE.md) describes the current app and earlier research code. Before submitting changes, read the [contribution guide](CONTRIBUTING.md), [security policy](SECURITY.md) and [code of conduct](CODE_OF_CONDUCT.md).
@@ -55,9 +63,13 @@ TRACE source code is licensed under the [Apache License 2.0](LICENSE). See [NOTI
 
 [Cài đặt](docs/INSTALL.md) · [Cách hoạt động](docs/ARCHITECTURE.md) · [Chẩn đoán](docs/TROUBLESHOOTING.md) · [Thay đổi](CHANGELOG.md) · [Apache 2.0](LICENSE)
 
-**Điểm mới của 2317** · Khi MT5 kết nối lại, TRACE bỏ tín hiệu cũ. Nếu có vị thế lúc mất kết nối, TRACE chờ vị thế đóng và đối chiếu lịch sử với TraceGuard 23.17 trước khi xét lệnh mới. [Điều kiện để tiếp tục giao dịch](docs/EXECUTION.md#tiếng-việt)
+**Điểm mới của 2319** · Khi số tick của nến M1 thay đổi, TRACE lưu nến gốc và đối chiếu hai lần đọc lịch sử MT5 trước khi khôi phục phiên Demo đã được phép. [Các bước kiểm tra](CHANGELOG.md)
 
-> **Chỉ dùng tiền ảo.** Bản 2317 hỗ trợ XAUUSD trên Exness MT5 Demo USD. Chế độ học trực tiếp giới hạn ở Exness-MT5Trial14. Kết quả mô phỏng và Demo không dự báo lợi nhuận. Dịch vụ AI bên ngoài có thể phát sinh chi phí.
+**Điểm mới của 2318** · Trên Trial14 hedging, TRACE vẫn mở và giữ một vị thế riêng khi có lệnh ngoài độc lập. [Quyền quản lý và giới hạn vốn](docs/EXECUTION.md#tiếng-việt)
+
+**Kết nối lại trên 2317** · Khi MT5 kết nối lại, TRACE bỏ tín hiệu cũ. Nếu có vị thế lúc mất kết nối, TRACE chờ vị thế đóng và đối chiếu lịch sử với TraceGuard 23.17 trước khi xét lệnh mới. [Điều kiện để tiếp tục giao dịch](docs/EXECUTION.md#tiếng-việt)
+
+> **Chỉ dùng tiền ảo.** Bản 2319 hỗ trợ XAUUSD trên Exness MT5 Demo USD. Chế độ học trực tiếp giới hạn ở Exness-MT5Trial14. Kết quả mô phỏng và Demo không dự báo lợi nhuận. Dịch vụ AI bên ngoài có thể phát sinh chi phí.
 
 ![Màn hình Hoạt động AI trên dữ liệu kiểm thử cách ly](docs/images/activity.png)
 
@@ -85,6 +97,10 @@ Lần đầu TRACE dựng ứng dụng và chạy kiểm thử. Làm theo [hư�
 | Ghi kết quả | Sổ mô phỏng | Tách riêng kết quả khớp Demo |
 
 Có thể chạy **Ollama** trên máy, đăng nhập **ChatGPT** hoặc dùng khóa API của **OpenAI, Claude, DeepSeek, Gemini**. [So sánh cách kết nối và chi phí](docs/INSTALL.md#chọn-ai).
+
+### Ủng hộ TRACE
+
+Nếu TRACE hữu ích cho việc nghiên cứu của bạn, bạn có thể ủng hộ dự án qua [Ko-fi](https://ko-fi.com/thanh2705) · [Donate.io.vn](https://donate.io.vn/nguyen-phuoc-thanh).
 
 ### Dành cho người phát triển
 

@@ -2,6 +2,12 @@
 (() => {
  const languages=["vi","en","es","zh-Hans","ja"];
  const labels=[
+  ["Ngoài TRACE","Outside TRACE","Fuera de TRACE","TRACE 以外","TRACE 管理外"],
+  ["Vị thế","Positions","Posiciones","持仓","ポジション"],
+  ["Lệnh chờ","Pending orders","Órdenes pendientes","挂单","待機注文"],
+  ["Trên Trial14 hedging, TRACE chỉ quản lý lệnh của mình. Giới hạn vốn vẫn tính trên cả tài khoản Demo.","On Trial14 hedging, TRACE manages only its own trades. Equity limits apply to the entire Demo account.","En Trial14 con cobertura, TRACE solo gestiona sus operaciones. Los límites de capital se aplican a toda la cuenta Demo.","在 Trial14 对冲模式下，TRACE 仅管理自己的交易。资金限制适用于整个模拟账户。","Trial14 のヘッジ口座では TRACE は自分の取引だけを管理します。資金制限はデモ口座全体に適用されます。"],
+  ["Chưa xác minh được quyền quản lý lệnh. TRACE đang đối chiếu với MT5.","Order ownership is uncertain. TRACE is checking with MT5.","Titularidad de orden sin confirmar. TRACE está verificando con MT5.","订单归属尚未确认。TRACE 正在与 MT5 核对。","注文の所有者を MT5 と照合しています。"],
+  ["Đã xác minh lệnh TRACE đóng bằng SL/TP. Chỉ xét tín hiệu mới.","TRACE exit verified at SL/TP. Only new signals will be evaluated.","Cierre por SL/TP confirmado. Solo se evaluarán señales nuevas.","已确认 TRACE 止损或止盈平仓。仅评估新信号。","TRACE の SL/TP 決済を確認しました。新しいシグナルのみ評価します。"],
   ["MT5 từng mất kết nối khi có vị thế. Giữ bảo vệ và chờ vị thế đóng để đối chiếu.","MT5 disconnected with a position open. Keep protection in place and reconcile after it closes.","Se perdió la conexión con una posición abierta. Se mantiene la protección hasta conciliar el cierre.","MT5 在持仓时断线。保留保护，平仓后核对。","保有中に MT5 が切断されました。保護を維持し、決済後に照合します。"],
   ["Đã đóng vị thế. Chờ nến M1 cuối cùng đóng để đối chiếu tick.","Position closed. Waiting for the last M1 bar to close to check ticks.","Posición cerrada. Se espera el cierre de la última vela M1 para verificar los ticks.","已平仓。等待最后一根 M1 K 线收盘后核对报价。","決済済みです。最後の M1 足の確定後にティックを照合します。"],
   ["Đã đóng vị thế. Đang đọc bù tick và đối chiếu nến M1 với MT5.","Position closed. Fetching missing ticks and checking M1 bars against MT5.","Posición cerrada. Se recuperan ticks y se verifican las velas M1 con MT5.","已平仓。正在补齐报价并与 MT5 核对 M1 K 线。","決済済みです。欠落ティックを取得し、MT5 の M1 足と照合中です。"],
@@ -224,7 +230,7 @@
    if(counted)return counted[1]+" "+dictionary.get(counted[2])[index];
    const candle=part.match(/^Chờ nến (M1|M5|M15|M30|H1) tiếp theo đóng\.$/);
    if(candle)return [dictionary.get("Chờ nến")[index],candle[1],dictionary.get("tiếp theo đóng.")[index]].join(" ");
-   const field=part.match(/^(Tham chiếu|Đã theo dõi|Điểm|Ngưỡng|Lần xét) ([MHo0-9.,:± -]+)( tick trên Mac)?$/);
+   const field=part.match(/^(Vị thế|Lệnh chờ|Tham chiếu|Đã theo dõi|Điểm|Ngưỡng|Lần xét) ([MHo0-9.,:± -]+)( tick trên Mac)?$/);
    if(field)return dictionary.get(field[1])[index]+" "+field[2]+(field[3]?" "+dictionary.get("tick trên Mac")[index]:"");
    return part;
   });

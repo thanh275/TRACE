@@ -22,7 +22,7 @@ from .multiframe import Timeframes
 from .journal import Journal,Memory,now,normalize,QUOTA,Damaged,fresh_id
 from .market import Market,FrameError,key_for,compare_indicators,quality_issue
 from .safeio import APP_HOME,EXCHANGE,canonical,digest,read_bytes,plain,directory
-from .safety import verified_protection,protection_warning
+from .safety import trace_book,verified_protection,protection_warning
 from .safety import Safety,Confirmations,Denied,insist,reference,gate,matches,exit_options,valid_caps,identity
 from .terminal import (ADAPTIVE_REVISIONS,Terminal,FillConflict,BeforeDelivery,add_decision,update_decision,demo_rows,
                        management_record,final_response,interval,response_details)
@@ -34,7 +34,7 @@ LOCK_TEXT={
     "storage":"Không xác minh được lưu trữ hoặc khóa.","cash":"Có biến động vốn cần đối chiếu.",
     "day":"Đã chạm trần ngày hoặc chưa đủ mốc đầu ngày.","gap":"Thiếu bằng chứng khi từng có rủi ro.",
     "emergency":"Chủ dự án đã dừng khẩn cấp.","drawdown":"Đã chạm ngưỡng giảm 30% từ đỉnh.",
-    "sl":"Chưa xác nhận đủ SL và TP trên máy chủ.","foreign":"Có vị thế hoặc giao dịch ngoài AI.",
+    "sl":"Chưa xác nhận đủ SL và TP trên máy chủ.","foreign":"Chưa xác minh được quyền quản lý lệnh. TRACE đang đối chiếu với MT5.",
     "ambiguous":"Chưa đối chiếu được phản hồi.","history":"Lịch sử khớp thay đổi.","quality":"Dữ liệu cần kiểm tra."
 }
 
@@ -73,6 +73,7 @@ def status_reference(a,g):
            mode=a["margin_mode"],currency=a["currency"],equity=a["equity"],balance=a["balance"],
            connected=a["connected"],fresh=a["fresh"],age=a["age"],quote_age=a["quote_age"],build=a["build"],
            positions=a["positions"],orders=a["orders"],foreign=a["foreign"],
+           outside_positions=a.get("outside_positions",0),outside_orders=a.get("outside_orders",0),
            trade_permission=bool(a["can_trade"] and a["terminal_trade"] and a["can_ea"]),
            guard=bool(g and g["ready"]),ea_enabled=bool(g and g["enabled"]),minimum=a["minimum"],
            step=a["step"],server_offset=a["server_time"]-a["utc"])
@@ -324,6 +325,7 @@ class App:
         try:
             self.guard=self.terminal.read_guard(self.account)
             g=self.guard
+            self.account=trace_book(self.account,g)
             self.guard_status=("EA đang theo dõi." if g["enabled"] else "EA hiện chỉ quan sát.")
             if not g["ready"]:
                 self.guard_status=("Cần đúng TraceGuard hỗ trợ khung thời gian và cả TP/SL."
@@ -388,7 +390,7 @@ class App:
                             if self.halt_watch and self.halt_watch[0]==self.stop_request["id"]:
                                 self.stop_request["flat_ms"]=round((time.monotonic()-self.halt_watch[1])*1000,1)
                             self.j.put("last_stop",self.stop_request)
-                            self.notify("notice","EA đã nhận yêu cầu và xác nhận không còn vị thế hay lệnh chờ.")
+                            self.notify("notice","EA đã xác nhận TRACE không còn vị thế hay lệnh chờ.")
                         self.exit_safe=self.waiting_close
         except (FileNotFoundError,FrameError):
             self.guard=None
@@ -526,6 +528,9 @@ class App:
                     self.j.put("tariff:"+self.src,self.observed)
                     self.next_scan=True
             self._read_guard()
+            if not self.guard:
+                self.account=trace_book(a,None)
+            a=self.account
             self.control.observe(a,self.guard)
             if (not self.offline and self.available_space and self.guard and self.d["locks"]==["foreign"]
                     and self.receipt.get("protection")!=recovery.PRE_SETTLEMENT_BUILD):
@@ -2114,9 +2119,11 @@ class App:
         if not d["session"] or not recovery.HARD.intersection(d["locks"]) or self.control.broken:
             return
         recovery.begin(self.j,d,self.info.get("last"))
-        if d["locks"]==["gap"] and self.due("reconcile_gap",1):
+        if d["locks"] in (["gap"],["foreign"],["foreign","quality"]) and self.due("reconcile_gap",1):
+            protection="foreign" in d["locks"]
             if recovery.settle_gap(self,now()):
-                self.alert=dict(kind="recovery",title="Đã đối chiếu gián đoạn MT5. Chỉ xét tín hiệu mới.",t=now())
+                self.alert=dict(kind="recovery",title=("Đã xác minh lệnh TRACE đóng bằng SL/TP. Chỉ xét tín hiệu mới."
+                                   if protection else "Đã đối chiếu gián đoạn MT5. Chỉ xét tín hiệu mới."),t=now())
                 self.report_due=True
                 return
         if not a or not g or not self.due("recovery",15):

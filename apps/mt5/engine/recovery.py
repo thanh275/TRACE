@@ -448,14 +448,16 @@ def gap_scope(d,case):
     return digest(["owner-gap/1",resume_scope(d),case["id"],case["t"]])
 
 
-def _closed_trade(app,case):
+def _closed_trade(app,case,protection=False):
     """Bind the incident to exactly one completed, same-day Demo trade."""
     j,d,a,g=app.j,app.d,app.account,app.guard
     record=j.archive.load(case["id"])
     incident=record.get("gap") or {}
-    if (case["locks"]!=["gap"] or case["id"]==d.get("resolved_gap") or
+    kind="foreign" if protection else "gap"
+    if (case["locks"]!=[kind] or case["id"]==d.get("resolved_close" if protection else "resolved_gap") or
             record["observed"]!=case["t"] or record["peak"]>d["peak"] or incident.get("threshold") or
-            any(record[k]!=d[k] for k in ("source","session","base","caps","locks"))):
+            record["locks"]!=case["locks"] or
+            any(record[k]!=d[k] for k in ("source","session","base","caps"))):
         return None
     rows=demo_rows(j,d["source"],limit=1)
     if not rows or not record["orders"]:
@@ -486,10 +488,22 @@ def _closed_trade(app,case):
                          (d["source"],first["time"])).fetchone()[0]!=2):
         return None
     unit=v["volume"]*a["contract"]*v["side"]
-    basis=record["balance"]-(v["net"] if original["status"]=="closed" else 0)
+    if protection and (original["status"]!="closed" or original["fills"]!=v["fills"]
+            or incident.get("uncertain") or record["observed"]!=g["last_deal_utc"]
+            or (last.get("reason"),last.get("origin")) not in ((4,"DEAL_REASON_SL"),(5,"DEAL_REASON_TP"))
+            or last["order"]==first["order"] or d.get("settled")!=v["id"]):
+        return None
+    # In the protective-order race the fill arrived before the Reader balance update.
+    basis=record["balance"]-(v["net"] if original["status"]=="closed" and not protection else 0)
+    # A protective fill may settle at the difference of two cent-valued legs.
+    # Require the broker P/L and the actual change in balance to agree independently.
+    legs=round(last["price"]*unit,2)-round(first["price"]*unit,2)
+    if protection and (first["profit"]!=0 or abs(last["profit"]-v["net"])>1e-7):
+        return None
     if (abs(a["tick_value"]/a["tick_size"]-a["contract"])>1e-6 or
             abs(basis+v["net"]-a["balance"])>=.005 or
-            abs((last["price"]-first["price"])*unit-v["net"])>.005001):
+            (abs((last["price"]-first["price"])*unit-v["net"])>.005001
+             and not (protection and abs(legs-v["net"])<1e-7))):
         return None
     return first,last,basis,unit,incident
 
@@ -550,38 +564,74 @@ def _replay_gap(app,case,trade,t):
     return dict(peak=high,minimum=round(low,2),ticks=count,owner_minute=missing,end=last["time"])
 
 
+def _prior_close(app,case):
+    """The restart recorded a second incident. Verify its link to the original SL/TP."""
+    record=app.j.archive.load(case["id"])
+    if (record["observed"]!=case["t"] or record["unresolved"] or not record["previous"]
+            or (record.get("gap") or {}).get("uncertain") or (record.get("gap") or {}).get("exposure")
+            or any(record[k]!=app.d[k] for k in ("source","session","base","peak","balance","caps","locks"))):
+        return None
+    prev=app.j.archive.load(record["previous"])
+    # The shadow-trade comparison is computed asynchronously after settlement.
+    # It is not part of the broker record.
+    def orders(snapshot):
+        return [{k:v for k,v in order.items() if k!="comparison"} for order in snapshot["orders"]]
+    if prev["locks"]!=["foreign"] or not prev["observed"]<case["t"] or orders(prev)!=orders(record):
+        return None
+    return dict(id=record["previous"],t=prev["observed"],locks=prev["locks"])
+
+
 def settle_gap(app,t):
-    """Only clear a lone technical gap after flatness, replay and fresh EA confirmation."""
+    """Reconcile a gap or a protective close against a fresh, flat EA snapshot."""
     from . import demo_learning,demo_frames
     from .terminal import bind,write_line
     d,a,g,j=app.d,app.account,app.guard,app.j
+    combined=d["locks"]==["foreign","quality"]
+    protection=combined or d["locks"]==["foreign"]
+    kind="foreign" if protection else "gap"
     prior=getattr(app,"gap_sample",None)
     app.gap_sample=None
     app.gap_note="Chờ đối chiếu đúng phiên MT5, lịch sử khớp và dữ liệu giá sau gián đoạn."
     if d["exposure"]:
         app.gap_note="MT5 từng mất kết nối khi có vị thế. Giữ bảo vệ và chờ vị thế đóng để đối chiếu."
     if (app.offline or app.control.broken or not app.available_space or not app.settings["research"]
-            or d["locks"]!=["gap"] or d["paused"] or d["pending"] or d["gap"] or d["exposure"]
+            or (not combined and d["locks"]!=[kind]) or d["paused"] or d["pending"] or d["gap"] or d["exposure"]
             or d.get("settling") or app.link.message or not demo_learning.active(d)
             or not demo_learning.allowed(a) or not matches(d,a,g) or not demo_learning.build_allowed(app)
             or not d["proof"]["accepted"] or not g["learning"] or not a["fresh"] or a["foreign"]
             or a["positions"] or a["orders"] or a["balance"]!=a["equity"] or a["balance"]!=d["balance"]
-            or g["lock"] not in ("gap","ok") or not g["flat"] or not g["ready"] or not g["enabled"]
+            or g["lock"] not in (kind,"ok") or not g["flat"] or not g["ready"] or not g["enabled"]
             or not g["history"] or not g["paused"] or g["result"]!="filled" or g["peak"]!=d["peak"]
             or g["day_key"]!=d["day"] or d["day"]!=a["server_time"]//86400 or g["day_base"]!=d["day_base"]
             or any(g[k] for k in ("drawdown","cash_changed","owned","orders","pending","closing","foreign"))
-            or app.quality.get("state")!="ok" or app.info.get("conflicts",1) or j.archive.checking
+            or app.quality.get("state")!="ok" or app.info.get("conflicts",2)>int(combined) or j.archive.checking
             or not all(-1<=t-s<=3 for s in (a["utc"],g["utc"],g["beat"],app.last_snapshot))):
         return False
-    if g.get("revision")!="23.17":
+    if a.get("outside_positions") or a.get("outside_orders"):
+        return False
+    if protection and (g.get("revision")!="23.18" or a.get("margin_mode")!="hedging" or g["liquidate"]):
+        return False
+    if g.get("revision") not in ("23.17","23.18"):
         app.gap_note="Chờ MT5 nạp TraceGuard 23.17 để xác nhận sau gián đoạn."
         return False
     case=j.get("incident:"+d["session"])
     if not case:
         return False
     try:
-        trade=_closed_trade(app,case)
-        report=trade and _replay_gap(app,case,trade,t)
+        if combined:
+            if case["locks"]!=d["locks"] or not app.receipt.get("volume_review"):
+                return False
+            source=_prior_close(app,case)
+            if not source:
+                return False
+            trade=_closed_trade(app,source,True)
+            if not trade or not app.market.review_volume(app.terminal,a,case,app.receipt["volume_review"],t):
+                return False
+        else:
+            trade=_closed_trade(app,case,protection)
+        if not trade:
+            return False
+        report=dict(end=trade[1]["time"],peak=d["peak"]) if protection else _replay_gap(app,case,trade,t)
     except (ValueError,TypeError,KeyError,IndexError,OSError):
         return False
     if not report:
@@ -598,22 +648,30 @@ def settle_gap(app,t):
         return False
     if not demo_frames.reopen(j,a,d,app.frames.profiles):
         return False
-    if g["lock"]=="gap":
-        write_line(app.terminal.folder/"gap.tsv",bind(a,d)+[g["proof"],g["decision"],g["position"],
-                   g["boot"],g["continuous_since"],report["end"],t,report["peak"],d["day"],"settled-gap"])
+    if g["lock"]==kind:
+        path="protect.tsv" if protection else "gap.tsv"
+        write_line(app.terminal.folder/path,bind(a,d)+[g["proof"],g["decision"],g["position"],
+                   g["boot"],g["continuous_since"],report["end"],t,report["peak"],d["day"],"settled-protection" if protection else "settled-gap"])
         app.gap_sample=(key,sample)
         return False
     if g["liquidate"] or g["peak"]<report["peak"]:
         return False
     # 'ok' may also be a Mac-only interruption or a restart after the EA persisted.
+    if combined:
+        report["volume_verified"]=True
     evidence=j.archive.store(dict(incident=case["id"],observed=t,**report))
-    d["locks"].remove("gap")
-    d.update(resolved_gap=case["id"],epoch=d["epoch"]+1)
-    if d.get("last_gap"):
+    if combined:
+        d["locks"].remove("quality")
+    d["locks"].remove(kind)
+    d["resolved_close" if protection else "resolved_gap"]=case["id"]
+    d["epoch"]+=1
+    if not protection and d.get("last_gap"):
         d["last_gap"]=dict(d["last_gap"],uncertain=False,reconciled=True,
                            owner_exception=report["owner_minute"] is not None)
     app.control.persist()
     app.next_scan=True
     app.gap_note=""
-    j.event("recovery","Đã đối chiếu sau mất kết nối và gỡ riêng khóa gián đoạn.",report,evidence)
+    message=("Đã xác minh SL/TP của TRACE và gỡ riêng khóa nhận diện lệnh." if protection
+             else "Đã đối chiếu sau mất kết nối và gỡ riêng khóa gián đoạn.")
+    j.event("recovery",message,report,evidence)
     return True

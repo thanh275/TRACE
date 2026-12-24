@@ -1,5 +1,5 @@
 #property strict
-#property version "23.17"
+#property version "23.18"
 #property description "TRACE | Demo only | inert until explicit account, protection and risk approval"
 #include "TraceCommon.mqh"
 #include "TraceGate.mqh"
@@ -182,11 +182,55 @@ void Block(string why)
       (why=="emergency" && !drawdown)) lockReason=why;
 }
 
+// Only separate tickets where the broker keeps positions independent.
+bool SplitBook()
+{
+   return AccountInfoInteger(ACCOUNT_MARGIN_MODE)==ACCOUNT_MARGIN_MODE_RETAIL_HEDGING &&
+          AccountInfoString(ACCOUNT_SERVER)=="Exness-MT5Trial14" && asset=="XAUUSD";
+}
+
+bool OtherPosition()
+{
+   ulong id=(ulong)PositionGetInteger(POSITION_IDENTIFIER);
+   return SplitBook() && id>0 && id!=positionID && PositionGetInteger(POSITION_MAGIC)!=TRACE_MAGIC;
+}
+
+bool OtherOrder(ulong ticket)
+{
+   return SplitBook() && ticket!=entryOrder && ticket!=exitOrder && ticket!=remainingOrder &&
+          OrderGetInteger(ORDER_MAGIC)!=TRACE_MAGIC &&
+          (!positionID || (ulong)OrderGetInteger(ORDER_POSITION_ID)!=positionID);
+}
+
+bool ProtectiveOrder()
+{
+   long why=OrderGetInteger(ORDER_REASON);
+   return positionID>0 && (ulong)OrderGetInteger(ORDER_POSITION_ID)==positionID &&
+          OrderGetString(ORDER_SYMBOL)==asset &&
+          (why==ORDER_REASON_SL || why==ORDER_REASON_TP || why==ORDER_REASON_SO);
+}
+
+// A protective order is still in flight. Count it until the broker removes it.
+bool BookIs(int expected)
+{
+   int np=PositionsTotal(),no=OrdersTotal(),count=0;
+   if(!SplitBook()) return np==expected && no==0;
+   for(int i=0;i<np;i++){
+      if(!PositionGetTicket(i)) return false;
+      if(!OtherPosition()) count++;
+   }
+   for(int i=0;i<no;i++){
+      ulong id=OrderGetTicket(i);
+      if(!id || !OtherOrder(id)) return false;
+   }
+   return count==expected && np==PositionsTotal() && no==OrdersTotal();
+}
+
 bool Arm()
 {
    string v[];
    if(!InpEnableDemo || !Bound() || !diskOK || !historyOK || unverified || closeInFlight ||
-      PositionsTotal()!=0 || OrdersTotal()!=0 || !TerminalInfoInteger(TERMINAL_CONNECTED) ||
+      !BookIs(0) || !TerminalInfoInteger(TERMINAL_CONNECTED) ||
       !Line("permit.tsv",v,14) || v[3]==session || v[12]!=session) return false;
    bool learning=(v[13]=="learn");
    double minimum=SymbolInfoDouble(asset,SYMBOL_VOLUME_MIN);
@@ -262,6 +306,21 @@ bool ResidualMatches(double exited)
    return MathAbs(exitVolume-exited-remaining)<1e-7;
 }
 
+// Broker exits can omit the opening magic. A past position needs a matching
+// opening fill in this session before its exit can enter the TRACE ledger.
+bool TraceOpening(ulong pos,int total)
+{
+   for(int j=total-1;j>=0;j--){
+      ulong id=HistoryDealGetTicket(j);
+      if(id && (ulong)HistoryDealGetInteger(id,DEAL_POSITION_ID)==pos &&
+         HistoryDealGetInteger(id,DEAL_ENTRY)==DEAL_ENTRY_IN &&
+         HistoryDealGetInteger(id,DEAL_MAGIC)==TRACE_MAGIC &&
+         HistoryDealGetInteger(id,DEAL_TIME_MSC)/1000>=sessionStart &&
+         HistoryDealGetString(id,DEAL_SYMBOL)==asset) return true;
+   }
+   return false;
+}
+
 bool Reconcile()
 {
    if(!Bound() || !TerminalInfoInteger(TERMINAL_CONNECTED)) return false;
@@ -295,12 +354,6 @@ bool Reconcile()
             type!=DEAL_TYPE_COMMISSION_MONTHLY) Block("cash");
          continue;
       }
-      lastDeal=(long)MathMax(lastDeal,when);
-      if(HistoryDealGetString(deal,DEAL_SYMBOL)!=asset){ if(session!="-") Block("foreign"); continue; }
-      double vol=HistoryDealGetDouble(deal,DEAL_VOLUME);
-      double fees=HistoryDealGetDouble(deal,DEAL_COMMISSION)+HistoryDealGetDouble(deal,DEAL_FEE);
-      if(vol>0){ lotCount+=vol; sampleCost=MathMax(sampleCost,MathAbs(fees)/vol); sampleCount++; }
-      if(session=="-") continue; // Before approval only publish aggregate fee evidence, never legacy deals.
       ulong ord=(ulong)HistoryDealGetInteger(deal,DEAL_ORDER);
       ulong pos=(ulong)HistoryDealGetInteger(deal,DEAL_POSITION_ID);
       long entry=HistoryDealGetInteger(deal,DEAL_ENTRY);
@@ -309,6 +362,15 @@ bool Reconcile()
       bool mine=HistoryDealGetInteger(deal,DEAL_MAGIC)==TRACE_MAGIC;
       bool serverExit=entry==DEAL_ENTRY_OUT && pos>0 &&
                      (reason==DEAL_REASON_SL || reason==DEAL_REASON_TP || reason==DEAL_REASON_SO);
+      if(session!="-" && SplitBook() && !mine && pos>0 && pos!=positionID &&
+         (!ord || (ord!=entryOrder && ord!=exitOrder && ord!=remainingOrder)) &&
+         !(serverExit && TraceOpening(pos,total))) continue;
+      lastDeal=(long)MathMax(lastDeal,when);
+      if(HistoryDealGetString(deal,DEAL_SYMBOL)!=asset){ if(session!="-") Block("foreign"); continue; }
+      double vol=HistoryDealGetDouble(deal,DEAL_VOLUME);
+      double fees=HistoryDealGetDouble(deal,DEAL_COMMISSION)+HistoryDealGetDouble(deal,DEAL_FEE);
+      if(vol>0){ lotCount+=vol; sampleCost=MathMax(sampleCost,MathAbs(fees)/vol); sampleCount++; }
+      if(session=="-") continue; // Before approval only publish aggregate fee evidence, never legacy deals.
       // A server-side protective exit may not repeat the original magic. Correlate it
       // only by immutable position ID in the ledger. It grants no control over any position.
       if(!mine && !serverExit){
@@ -431,7 +493,7 @@ void StopRequests()
       Block("emergency");
    }else{
       long stamp=StringToInteger(s[4]);
-      if(s[5]!="close" || stamp>(long)TimeGMT()+1 || (long)TimeGMT()-stamp>8 || PositionsTotal()!=1 ||
+      if(s[5]!="close" || stamp>(long)TimeGMT()+1 || (long)TimeGMT()-stamp>8 || !BookIs(1) ||
          !PositionSelectByTicket((ulong)StringToInteger(s[7])) || !Owned() ||
          (ulong)StringToInteger(s[8])!=positionID || MathAbs(PositionGetDouble(POSITION_VOLUME)-StringToDouble(s[9]))>1e-8)
          return;
@@ -471,7 +533,8 @@ bool ReleaseStop()
 // own lock until it sees our persisted acknowledgement and another Reader sample.
 bool ReleaseGap()
 {
-   if(lockReason!="gap" || !paused || !ReadyToSend() || !diskOK || disconnected ||
+   bool protection=lockReason=="foreign";
+   if((protection ? (!SplitBook() || liquidate) : lockReason!="gap") || !paused || !ReadyToSend() || !diskOK || disconnected ||
       !historyOK || forceHistory || drawdown || dayLock || cashChanged || exposed ||
       foreign || unverified || adjusting || remainingOrder || closeInFlight || exitOrder ||
       PositionsTotal()!=0 || OrdersTotal()!=0 || learningLot<=0 || result!="filled" ||
@@ -480,10 +543,10 @@ bool ReleaseGap()
    string v[];
    string r[];
    long utc=(long)TimeGMT();
-   if(!Line("gap.tsv",v,14) || v[3]!=session || v[4]!=proof || v[5]!=decision ||
+   if(!Line(protection?"protect.tsv":"gap.tsv",v,14) || v[3]!=session || v[4]!=proof || v[5]!=decision ||
       (ulong)StringToInteger(v[6])!=positionID || StringToInteger(v[7])!=boot ||
       StringToInteger(v[8])!=continuousSince || StringToInteger(v[9])!=lastDeal ||
-      StringToInteger(v[12])!=dayKey || v[13]!="settled-gap" ||
+      StringToInteger(v[12])!=dayKey || v[13]!=(protection?"settled-protection":"settled-gap") ||
       !Line("run.tsv",r,8) || r[3]!=session || r[5]!="pause") return false;
    long stamp=StringToInteger(v[10]), heartbeat=StringToInteger(r[4]);
    double high=StringToDouble(v[11]);
@@ -494,7 +557,7 @@ bool ReleaseGap()
    long finalDeal=lastDeal;
    forceHistory=true;
    historyOK=Reconcile();
-   if(!historyOK || lastDeal!=finalDeal || lockReason!="gap" || foreign || cashChanged ||
+   if(!historyOK || lastDeal!=finalDeal || lockReason!=(protection?"foreign":"gap") || foreign || cashChanged ||
       drawdown || dayLock || !diskOK || !ReadyToSend() || (long)TimeTradeServer()/86400!=dayKey ||
       PositionsTotal()!=0 || OrdersTotal()!=0 || (long)TimeGMT()-stamp>4) return false;
    double opened=0,closed=0;
@@ -503,6 +566,12 @@ bool ReleaseGap()
       if(!ticket) return false;
       if((ulong)HistoryDealGetInteger(ticket,DEAL_POSITION_ID)!=positionID) continue;
       long entry=HistoryDealGetInteger(ticket,DEAL_ENTRY);
+      if(protection){
+         long why=HistoryDealGetInteger(ticket,DEAL_REASON);
+         if(HistoryDealGetString(ticket,DEAL_SYMBOL)!=asset ||
+            (entry==DEAL_ENTRY_IN && (opened>0 || HistoryDealGetInteger(ticket,DEAL_MAGIC)!=TRACE_MAGIC)) ||
+            (entry==DEAL_ENTRY_OUT && (closed>0 || (why!=DEAL_REASON_SL && why!=DEAL_REASON_TP)))) return false;
+      }
       if(entry==DEAL_ENTRY_IN && (ulong)HistoryDealGetInteger(ticket,DEAL_ORDER)==entryOrder)
          opened+=HistoryDealGetDouble(ticket,DEAL_VOLUME);
       else if(entry==DEAL_ENTRY_OUT && HistoryDealGetInteger(ticket,DEAL_TIME_MSC)==finalDeal)
@@ -521,7 +590,7 @@ void Monitor()
    if(session=="-" || !Bound()) return;
    long utc=(long)TimeGMT();
    int np=PositionsTotal(),no=OrdersTotal();
-   bool risk=np>0 || no>0 || unverified || closeInFlight;
+   bool risk=!BookIs(0) || unverified || closeInFlight;
    if(utc-lastObserved>6 || utc<lastObserved-1) disconnected=true;
    if(disconnected){
       continuousSince=utc;
@@ -549,14 +618,19 @@ void Monitor()
    if(remainingOrder && !OrderSelect(remainingOrder) && historyOK && HistoryFinal(remainingOrder)) remainingOrder=0;
    for(int i=no-1;i>=0;i--){
       ulong id=OrderGetTicket(i);
-      if(!id){ Block("ambiguous"); continue; }
+      if(!id){ paused=true; forceHistory=true; historyOK=false; continue; }
+      if(OtherOrder(id) || ProtectiveOrder()) continue;
+      // PendingKnown selects by ticket again. Preserve the original snapshot
+      // even if the broker removes the order during this pass.
+      bool known=(id==entryOrder || id==exitOrder) && OrderGetInteger(ORDER_MAGIC)==TRACE_MAGIC &&
+                 OrderGetString(ORDER_SYMBOL)==asset;
       if(PendingKnown(id)){ CancelRemaining(id); continue; }
-      if((id!=entryOrder && id!=exitOrder) || OrderGetInteger(ORDER_MAGIC)!=TRACE_MAGIC ||
-         OrderGetString(ORDER_SYMBOL)!=asset){ foreign=true; Block("foreign"); }
+      if(!known){ foreign=true; Block("foreign"); }
    }
    for(int i=np-1;i>=0;i--){
       ulong ticket=PositionGetTicket(i);
-      if(ticket==0){ Block("ambiguous"); continue; }
+      if(ticket==0){ paused=true; forceHistory=true; historyOK=false; continue; }
+      if(OtherPosition()) continue;
       if(!Owned()){
          // A new fill can precede the deal notification. Retry ownership after a history read.
          forceHistory=true;
@@ -589,7 +663,7 @@ bool SafeOpen(const bool prepared=false)
 {
    return ReadyToSend() && !disconnected && historyOK && !foreign && diskOK && lockReason=="ok" &&
           !drawdown && !dayLock && !liquidate && !cashChanged && unverified==prepared && !closeInFlight &&
-          remainingOrder==0 && PositionsTotal()==0 && OrdersTotal()==0 &&
+          remainingOrder==0 && BookIs(0) &&
           SymbolInfoInteger(asset,SYMBOL_TRADE_MODE)==SYMBOL_TRADE_MODE_FULL &&
           (SymbolInfoInteger(asset,SYMBOL_ORDER_MODE)&SYMBOL_ORDER_MARKET)!=0 &&
           (SymbolInfoInteger(asset,SYMBOL_ORDER_MODE)&SYMBOL_ORDER_SL)!=0 &&
@@ -648,7 +722,7 @@ void CheckSignal()
    // one newer than the durable high-water mark and never reinterpret a prepared request.
    if(until<=(long)TimeGMT() && until>ts && until-ts<=3 && ts>created && HexText(r[6],20) &&
       diskOK && !disconnected && historyOK && !unverified && !closeInFlight && !remainingOrder &&
-      PositionsTotal()==0 && OrdersTotal()==0){
+      BookIs(0)){
       checkElapsed=-1; sendElapsed=-1;
       decision=r[7]; created=ts; strategy=r[6]; entryOrder=positionID=0;
       result="rejected"; retcode=0; rejection="expired"; checkedPrice=0; Persist(); return;
@@ -744,7 +818,7 @@ void CheckSignal()
    if(!SafeOpen(true)){ RejectOpening("unsafe"); return; }
    issue=FinalGate(strategy,until);
    if(issue!="-"){ RejectOpening(issue); return; }
-   if(PositionsTotal()!=0 || OrdersTotal()!=0){ RejectOpening("unsafe"); return; }
+   if(!BookIs(0)){ RejectOpening("unsafe"); return; }
    if(!SymbolInfoTick(asset,fresh)){ RejectOpening("quote"); return; }
    if(fresh.bid!=quote.bid || fresh.ask!=quote.ask){
       checkedPrice=side==1?fresh.ask:fresh.bid;
@@ -782,14 +856,14 @@ void Publish()
         TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) && AccountInfoInteger(ACCOUNT_TRADE_ALLOWED) &&
         AccountInfoInteger(ACCOUNT_TRADE_EXPERT);
    reportedReady=diskOK && !disconnected && TerminalInfoInteger(TERMINAL_CONNECTED);
-   bool flat=PositionsTotal()==0 && OrdersTotal()==0 && !unverified && !closeInFlight && !remainingOrder;
+   bool flat=BookIs(0) && !unverified && !closeInFlight && !remainingOrder;
    long lastUtc=lastDeal>0 ? lastDeal/1000-((long)TimeTradeServer()-(long)TimeGMT()):0;
    string lock=lockReason!="ok"?lockReason:(dayLock?"day":"ok");
    FileWrite(f,"guard",TRACE_VERSION,(long)TimeGMT(),owner,asset,session,(int)active,(int)historyOK,(int)flat,
        lock,Num(peak),Num(dayBase),decision,result,entryOrder,positionID,(int)reportedReady,(int)paused,
        (int)foreign,(int)cashChanged,lastUtc,(int)closeInFlight,lastStop,retcode,boot,(int)unverified,
        (int)liquidate,beat,(int)drawdown,proof,continuousSince,dayKey,(learningLot>0?"learn-size-v1":"brackets-v3"),
-       "23.17",result=="rejected"?rejection:"-",Num(checkedPrice),
+       "23.18",result=="rejected"?rejection:"-",Num(checkedPrice),
        TerminalInfoInteger(TERMINAL_PING_LAST),checkElapsed,sendElapsed);
    int n=0;
    for(int i=0;i<PositionsTotal();i++){
@@ -851,7 +925,7 @@ void OnTimer()
       // an input change can leave disconnected set without a session to reconcile.
       // Clear only the transport flag after fresh history, never a safety lock.
       if(session=="-" && disconnected && historyOK && diskOK && lockReason=="ok" &&
-         !unverified && !closeInFlight && !remainingOrder && PositionsTotal()==0 && OrdersTotal()==0 &&
+         !unverified && !closeInFlight && !remainingOrder && BookIs(0) &&
          TerminalInfoInteger(TERMINAL_CONNECTED)){
          disconnected=false; paused=true;
       }

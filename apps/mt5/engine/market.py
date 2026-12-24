@@ -222,6 +222,9 @@ def _conflict_review(db,src,server_time=0,last=None,repairs=None):
     minute_quotes={}
     for kind,raw in db.execute("SELECT kind,revision FROM conflicts WHERE src=?",(src,)):
         unresolved+=1
+        if kind=="bars" and volume_verified(db,src,raw):
+            unresolved-=1
+            continue
         if kind!="ticks" or not isinstance(raw,str) or len(raw)>256:
             continue
         try:
@@ -264,6 +267,22 @@ def _conflict_review(db,src,server_time=0,last=None,repairs=None):
     return unresolved,reviewed,pending
 
 
+def volume_verified(db,src,raw):
+    """Recheck the exact quote path on every review, including after a restart."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='volume_proofs'").fetchone():
+        return False
+    proof=db.execute("SELECT t,quotes FROM volume_proofs WHERE src=? AND revision=?",(src,raw)).fetchone()
+    if not proof:
+        return False
+    t,signature=proof
+    bar=db.execute("SELECT t,o,h,l,c,vol,spread,rsi,ema,atr FROM bars WHERE src=? AND t=?",(src,t)).fetchone()
+    if not bar or canonical(bar)!=raw or not 0<bar[5]<=25000:
+        return False
+    rows=db.execute("""SELECT t,k,bid,ask,flags FROM ticks WHERE src=? AND t>=? AND t<?
+                     ORDER BY t,k LIMIT ?""",(src,t*1000,(t+60)*1000,bar[5]+1)).fetchall()
+    return complete_minute(bar,rows) and digest(rows)==signature
+
+
 class Market:
     """Append-only market facts. Changed records remain separate and prevent silent retraining."""
     def __init__(self, path):
@@ -281,6 +300,8 @@ class Market:
               PRIMARY KEY(src,t,k)) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS conflicts(src TEXT,kind TEXT,observed INTEGER,revision TEXT,
               PRIMARY KEY(src,kind,revision)) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS volume_proofs(src TEXT,t INTEGER,original TEXT,revision TEXT,
+              quotes TEXT,added TEXT,observed INTEGER,incident TEXT,PRIMARY KEY(src,t)) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS coverage(src TEXT,series TEXT,n INTEGER,first INTEGER,last INTEGER,gaps INTEGER,
               PRIMARY KEY(src,series)) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS past_pages(src TEXT,start INTEGER,stamp INTEGER,received INTEGER,items INTEGER,
@@ -407,6 +428,80 @@ class Market:
             self.frames[(src,name)]=signature
             self.seen[(src,name)]=sha
         return metrics
+
+    def review_volume(self,bridge,a,case,grant,now):
+        """Confirm a scoped count-only revision from two distinct fresh Reader pages."""
+        src=key_for(a)
+        if (not grant or a["source"]!=src or not a["fresh"] or a["positions"] or a["orders"]
+                or a.get("outside_positions") or a.get("outside_orders")):
+            return False
+        revisions=self.db.execute("""SELECT observed,revision FROM conflicts
+            WHERE src=? AND kind='bars' AND observed BETWEEN ? AND ? LIMIT 2""",
+            (src,case["t"]-3,case["t"])).fetchall()
+        if len(revisions)!=1 or grant!=digest([case["id"],src,revisions[0][1]]):
+            return False
+        stamp,raw=revisions[0]
+        if volume_verified(self.db,src,raw):
+            return conflict_summary(self.db,src)[0]==0
+        if conflict_summary(self.db,src)[0]!=1:
+            return False
+        bar=tuple(json.loads(raw))
+        start=bar[0]
+        old=self.slice(a,1,start+1)
+        if (not old or old[0][:5]!=bar[:5] or old[0][6:]!=bar[6:] or
+                not 0<old[0][5]<bar[5]<=25000 or start+60>stamp):
+            return False
+        # Require a current closed-bar page as well as the archived revision.
+        h,items=decode(bridge.frame("bars"),"bars")
+        if bar not in validate_rows("bars",h,items,a):
+            return False
+        bounds=[str(start*1000),str((start+60)*1000-1)]
+        try:
+            stat=plain(bridge.folder/"past.tsv").stat()
+            page=(stat.st_ino,stat.st_mtime_ns,stat.st_ctime_ns)
+        except FileNotFoundError:
+            page=None
+        prior=getattr(self,"volume_request",None)
+        def request(first):
+            atomic(bridge.folder/"past.run","\t".join([VERSION,a["account"],a["symbol"],str(now),*bounds])+"\r\n",durable=False)
+            self.volume_request=(grant,now,page,first)
+        if not prior or prior[0]!=grant or not 0<=now-prior[1]<=8:
+            request(None)
+            return False
+        if not page or page==prior[2] or now<=prior[1]:
+            return False
+        h,items=decode(bridge.frame("past"),"ticks")
+        if h[5:]!=bounds or len(items)!=bar[5]:
+            return False
+        rows=validate_rows("ticks",h,items,a)
+        if not complete_minute(bar,rows):
+            return False
+        signature=digest(rows)
+        if prior[3] is None:
+            request(signature)
+            return False
+        if signature!=prior[3]:
+            return False
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            before=self.ticks(a,start*1000,(start+60)*1000,25001)
+            incoming={r[:2]:r for r in rows}
+            if (self.slice(a,1,start+1)!=old or not old[0][5]<=len(before)<=len(rows)
+                    or any(incoming.pop(row[:2],None)!=row for row in before)):
+                return False
+            added=list(incoming.values())
+            # Preserve the full original and every prior tick. Only the active count changes.
+            self.db.execute("INSERT INTO volume_proofs VALUES(?,?,?,?,?,?,?,?)",
+                (src,start,canonical(old[0]),raw,signature,canonical(added),now,case["id"]))
+            if added:
+                self._insert(src,"ticks",added,a["utc"])
+            self.db.execute("UPDATE bars SET vol=? WHERE src=? AND t=?",(bar[5],src,start))
+            block=start//900*900
+            self.db.execute("DELETE FROM tick_audit WHERE src=? AND start=?",(src,block))
+            self.db.execute("INSERT OR IGNORE INTO tick_queue VALUES(?,?)",(src,block))
+            require(volume_verified(self.db,src,raw) and not conflict_summary(self.db,src)[0])
+        self.recheck=True
+        return True
 
     def repair(self,bridge,a,start,now):
         """One closed minute via Reader, separate from the live receipt and training queue."""

@@ -48,7 +48,7 @@ REJECTIONS={
 }
 
 
-ADAPTIVE_REVISIONS=("23.16","23.17")
+ADAPTIVE_REVISIONS=("23.16","23.17","23.18")
 
 
 def response_details(g,plan):

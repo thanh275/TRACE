@@ -2,7 +2,13 @@
 
 **English** · [Tiếng Việt](#tiếng-việt)
 
-The adaptive check requires TraceGuard 23.16 or 23.17 and an approved automatic sizing session on Trial14. Existing manual orders and older EA protocols keep their original checks. This update never authorizes a new timeframe or account.
+The adaptive check requires TraceGuard 23.16, 23.17 or 23.18 and an approved automatic sizing session on Trial14. Existing manual orders and older EA protocols keep their original checks. This update never authorizes a new timeframe or account.
+
+### Independent orders in 2318
+
+On an Exness-MT5Trial14 hedging Demo account, TraceGuard 23.18 can open and manage one TRACE position alongside independent positions or pending orders. Even an emergency close targets only verified TRACE tickets. Other trades still affect account equity, daily limits, drawdown and free margin. If another EA uses the TRACE magic number, ownership can be ambiguous. Netting accounts keep the restriction because [MT5 combines trades on a symbol](https://www.mql5.com/en/docs/trading/positionselect).
+
+During a broker stop or target execution, the order ticket may change. TRACE waits for settlement and matches the position identifier. A previous ownership lock can clear only after both sides reconcile a complete, matching SL/TP close while the account is empty. Other safety locks remain in force.
 
 ### After an MT5 disconnect in 2317
 
@@ -39,7 +45,13 @@ See [MT5 terminal properties](https://www.mql5.com/en/docs/constants/environment
 
 [English ↑](#demo-execution-and-reconnect-checks)
 
-Kiểm tra giá linh hoạt áp dụng cho TraceGuard 23.16 hoặc 23.17 và phiên Trial14 đã duyệt tính lot tự động. Lệnh thủ công và giao thức EA cũ giữ cơ chế trước đây. Bản cập nhật không mở thêm khung hay tài khoản.
+Kiểm tra giá linh hoạt áp dụng cho TraceGuard 23.16, 23.17 hoặc 23.18 và phiên Trial14 đã duyệt tính lot tự động. Lệnh thủ công và giao thức EA cũ giữ cơ chế trước đây. Bản cập nhật không mở thêm khung hay tài khoản.
+
+### Lệnh độc lập trên 2318
+
+Trên tài khoản Demo Exness-MT5Trial14 dạng hedging, TraceGuard 23.18 có thể mở và quản lý một vị thế TRACE khi có vị thế hoặc lệnh chờ độc lập. Kể cả lúc dừng khẩn cấp, EA chỉ xử lý lệnh đã xác minh của TRACE. Lệnh khác vẫn ảnh hưởng đến vốn, trần lỗ ngày, mức giảm từ đỉnh và ký quỹ còn trống. Nếu EA khác dùng trùng mã nhận diện TRACE, cần đối chiếu quyền quản lý. Tài khoản netting vẫn giữ hạn chế vì [MT5 gộp vị thế cùng mã](https://www.mql5.com/en/docs/trading/positionselect).
+
+Khi máy chủ thực hiện SL hoặc TP, mã lệnh có thể thay đổi. TRACE chờ khớp xong và đối chiếu mã vị thế. Khóa nhận diện cũ chỉ được gỡ khi tài khoản trống và hai bên xác minh được đầy đủ lượt mở và đóng bằng SL/TP. Các khóa an toàn khác vẫn có hiệu lực.
 
 ### Sau khi MT5 mất kết nối trên 2317
 
