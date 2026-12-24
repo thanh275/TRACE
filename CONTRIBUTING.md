@@ -15,7 +15,7 @@ node --check apps/mt5/ui/app.js
 git diff --check
 ```
 
-For the full suite, run `/bin/bash scripts/verify-mt5.sh` on an Apple Silicon Mac with MT5 and MetaEditor. The QA app uses isolated fixtures and requires an active graphical session. Keep real credentials and account data out of tests. GitHub Actions checks syntax and runs selected isolated tests. It does not connect to a broker.
+For the full suite, run `/bin/bash scripts/verify-mt5.sh` on an Apple Silicon Mac with MT5 and MetaEditor. The QA app uses isolated fixtures and requires an active graphical session. Keep real credentials and account data out of tests. GitHub Actions checks syntax and runs selected isolated tests on Ubuntu for pushes to main and pull requests. Choose **Actions → Source checks → Run workflow** for the same checks on macOS. Neither run connects to a broker.
 
 ## Submit a change
 
@@ -45,7 +45,7 @@ node --check apps/mt5/ui/app.js
 git diff --check
 ```
 
-Trên Mac Apple Silicon có MT5 và MetaEditor, kiểm tra toàn bộ bằng `/bin/bash scripts/verify-mt5.sh`. Bản QA chạy với dữ liệu cách ly, cần phiên đồ họa đang mở. Không dùng thông tin tài khoản hay khóa thật trong kiểm thử. Quy trình tự động trên GitHub chỉ kiểm tra cú pháp và một số kiểm thử độc lập, không kiểm tra broker.
+Trên Mac Apple Silicon có MT5 và MetaEditor, kiểm tra toàn bộ bằng `/bin/bash scripts/verify-mt5.sh`. Bản QA chạy với dữ liệu cách ly, cần phiên đồ họa đang mở. Không dùng thông tin tài khoản hay khóa thật trong kiểm thử. GitHub Actions kiểm tra cú pháp và chạy một số kiểm thử độc lập trên Ubuntu khi đẩy lên main hoặc mở pull request. Chọn **Actions → Source checks → Run workflow** để chạy cùng bộ kiểm tra trên macOS. Cả hai đều không kết nối với sàn.
 
 ### Gửi thay đổi
 

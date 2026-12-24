@@ -10,7 +10,8 @@ permissions:
 
 jobs:
   source:
-    runs-on: macos-15
+    # The fixture tests are portable. Use manual runs for a second check on macOS.
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && 'macos-15' || 'ubuntu-24.04' }}
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
@@ -28,5 +29,5 @@ jobs:
         run: /usr/bin/python3 -ISB tests/mt5/run.py 2317
       - name: Exercise the independent Demo gate
         run: |
-          xcrun clang++ -std=c++17 -Wall -Werror -O2 tests/mt5/gate.cpp -o "$RUNNER_TEMP/gate"
+          clang++ -std=c++17 -Wall -Werror -O2 tests/mt5/gate.cpp -o "$RUNNER_TEMP/gate"
           "$RUNNER_TEMP/gate"
