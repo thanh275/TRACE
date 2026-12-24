@@ -129,7 +129,7 @@ namespace Sim {
        p.end=time+60
        const [rate,out,flat]=costs(p.tab,p.side)
        p.pnl=((p.exit-p.entry)*p.side-p.entry*rate-p.exit*out-2*flat)*p.qty+p.carry
-       if(p.status==='Mở')p.status=gapStop||!gapTarget&&stopped?'SL':'TP' 
+       if(p.status==='Mở')p.status=gapStop||!gapTarget&&stopped?'SL':'TP'
        cash+=p.qty*(p.entry*(1/leverage(p.tab)+rate)+flat)+p.pnl
        open.splice(open.indexOf(p),1)
        break

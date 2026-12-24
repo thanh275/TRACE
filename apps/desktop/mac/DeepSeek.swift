@@ -144,9 +144,9 @@ final class NoRedirect:NSObject, URLSessionTaskDelegate {
             let summary=question.map { "Câu hỏi “\($0.text)” · \($0.operation) · Mua \(facts.buy), bán \(facts.sell) (0,001 BTC). Chỉ gửi câu đã lọc và hai tổng mô phỏng đến api.deepseek.com." }
             panel.informativeText="""
             \(summary ?? "Gửi số liệu mô phỏng tới api.deepseek.com để kiểm tra phép trừ. Mua \(facts.buy) và bán \(facts.sell) theo đơn vị 0,001 BTC, gồm \(facts.count) giao dịch. Không gửi sổ vốn hay lịch sử.")
-            
+
             TRACE giữ trước 0,001536 USD cho lần gửi này, hoàn phần dư có căn cứ theo số token và đơn giá cao điểm. Nếu thiếu dữ liệu, giữ nguyên khoản dự phòng. DeepSeek tính phí theo mức sử dụng thực tế. Chỉ gửi nếu anh đã kiểm tra giá và đồng ý trả phí.
-            
+
             Nhập khóa API DeepSeek cho riêng lần này. TRACE không lưu khóa.
             """
             let entry=KeyEntry(frame:NSRect(x:0,y:0,width:380,height:64))

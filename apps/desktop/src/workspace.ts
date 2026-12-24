@@ -230,7 +230,7 @@ namespace Workspace {
    host.innerHTML=active.map(t=>{
      const d=t.download,s=d.segments[d.part]
      const partial=researchByTab.get(t.key)
-     const prefix=partial?.scope==='study-'+t.key+'-'+(t.study||0)?'<br><small>Đã nghiên cứu '+money(partial.bars)+' nến '+Sim.label(t.frame)+' · lịch sử</small>':'' 
+     const prefix=partial?.scope==='study-'+t.key+'-'+(t.study||0)?'<br><small>Đã nghiên cứu '+money(partial.bars)+' nến '+Sim.label(t.frame)+' · lịch sử</small>':''
      const end=t.product==='futures'&&t.symbol==='BTCUSDT'?ChartDesk.archiveEnd(t,[]):0
      const caughtUp=end>0&&end>=Math.floor(Date.now()/86400000)*86400
      const label=d.error?safe(d.error)+(t.product==='futures'?' Tắt và bật lại đồng bộ để tiếp tục.':' Bấm Kho dữ liệu để thử lại.'):t.online&&caughtUp?'Đã lưu đến '+time(end)+' · chờ nối trực tiếp':d.done?(d.missing?'Đã quét xong, có khung thiếu dữ liệu':'Đã tải xong lịch sử'):

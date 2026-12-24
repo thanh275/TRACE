@@ -320,7 +320,7 @@ function parallelView(p,shadow,follow,display){
  for(const basis of ['trade','mid']){
    const record=display?.[basis],v=follow?.reviews?.[basis]
    const active=record?.expires_ms>Date.now()?record:null
-   if(record&&!active)html+='<p>'+studyName(record.rule)+' · Hết hiệu lực. Cần lượt kiểm chứng mới.</p>' 
+   if(record&&!active)html+='<p>'+studyName(record.rule)+' · Hết hiệu lực. Cần lượt kiểm chứng mới.</p>'
    if(!active&&!v)continue
    html+='<h4>'+(basis==='mid'?'Giá giữa':'Giá khớp')+'</h4>'
    if(active)html+='<p>Đang dùng · '+studyName(active.rule)+' · Kế hoạch '+active.version+' · '+reasons[active.reason]+' · Đến '+new Date(active.expires_ms).toLocaleString('vi-VN')+'</p>'
