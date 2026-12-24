@@ -1,6 +1,6 @@
 #property service
-#property version "21.10"
-#property description "TRACE | Exness Demo USD | XAUUSD | read-only"
+#property version "23.20"
+#property description "TRACE | Demo & Real monitor | XAUUSD on Exness Demo USD | read-only"
 #include "TraceCommon.mqh"
 
 input string InpSymbol="XAUUSD";
@@ -26,14 +26,30 @@ void Status(string status)
 {
    int f=BeginFrame("status");
    if(f==INVALID_HANDLE) return;
-   FileWrite(f,"status",TRACE_VERSION,(long)TimeGMT(),status);
+   if(status=="ready"){
+      if(!SameSource()){ FileClose(f); return; }
+      FileWrite(f,"status",TRACE_VERSION,(long)TimeGMT(),status,who);
+   } else if(status=="monitor" || status=="symbol" || status=="indicators" || status=="quote"){
+      // No market data or order channel for logins outside the Demo feed.
+      string id=Fingerprint(),server=AccountInfoString(ACCOUNT_SERVER),currency=AccountInfoString(ACCOUNT_CURRENCY);
+      long mode=AccountInfoInteger(ACCOUNT_TRADE_MODE);
+      int positions=PositionsTotal(),orders=OrdersTotal();
+      if(!TerminalInfoInteger(TERMINAL_CONNECTED) || id=="" || AccountInfoInteger(ACCOUNT_LOGIN)<=0 ||
+         (mode!=ACCOUNT_TRADE_MODE_REAL && mode!=ACCOUNT_TRADE_MODE_DEMO) ||
+         id!=Fingerprint() || mode!=AccountInfoInteger(ACCOUNT_TRADE_MODE) ||
+         server!=AccountInfoString(ACCOUNT_SERVER) || currency!=AccountInfoString(ACCOUNT_CURRENCY))
+         FileWrite(f,"status",TRACE_VERSION,(long)TimeGMT(),"identity");
+      else
+         FileWrite(f,"status",TRACE_VERSION,(long)TimeGMT(),status,
+                   mode==ACCOUNT_TRADE_MODE_REAL ? "real":"demo",id,server,currency,positions,orders);
+   } else FileWrite(f,"status",TRACE_VERSION,(long)TimeGMT(),status);
    CommitFrame(f,"status",0);
 }
 
 bool Connect()
 {
    if(!TerminalInfoInteger(TERMINAL_CONNECTED)) { Status("offline"); return false; }
-   if(!DemoAccount()){ Status("wrong_account"); return false; }
+   if(!DemoAccount()){ Status("monitor"); return false; }
    if(!SameSource()){
       ReleaseHandles();
       who=Fingerprint();

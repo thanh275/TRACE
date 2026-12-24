@@ -170,7 +170,7 @@ def build(qa,stage=False):
         with (ROOT/"apps/desktop/mac/Info.plist").open("rb") as f:
             info=plistlib.load(f)
         info.update(CFBundleIdentifier=IDENTIFIER+(".qa" if qa else ""),CFBundleName=name,CFBundleDisplayName=name,
-                    CFBundleShortVersionString="1.0.0",CFBundleVersion="2319",CFBundleExecutable="TRACE",
+                    CFBundleShortVersionString="1.0.0",CFBundleVersion="2320",CFBundleExecutable="TRACE",
                     LSMinimumSystemVersion="13.0",NSHighResolutionCapable=True)
         with (contents/"Info.plist").open("wb") as f:
             plistlib.dump(info,f)

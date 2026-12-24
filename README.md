@@ -8,11 +8,13 @@
 
 [Setup in English](docs/EN.md) · [Installation](docs/INSTALL.md) · [Architecture](docs/ARCHITECTURE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Changelog](CHANGELOG.md) · [Apache 2.0](LICENSE)
 
-> **Demo only.** Build 2319 supports XAUUSD on USD-denominated Exness MT5 Demo accounts. Direct learning is available only on Exness-MT5Trial14. Simulations and Demo results do not predict future returns. External AI services may charge for usage.
+> **Demo orders only.** Build 2320 supports XAUUSD trading on USD-denominated Exness MT5 Demo accounts. Direct learning is available only on Exness-MT5Trial14. Simulations and Demo results do not predict future returns. External AI services may charge for usage.
 
 ![AI activity dashboard in an isolated test session](docs/images/activity.png)
 
 *Each timeframe has its own status. Demo order entry is off in this test session.*
+
+**New in 2320** · TraceReader 23.20 follows the active MT5 login. Real accounts and unsupported Demo accounts show a read-only summary. Switching accounts never transfers trading permissions. [Upgrade and switch accounts](docs/EN.md#switching-mt5-accounts)
 
 **New in 2319** · Before restoring an approved Demo session after an M1 tick count changes, TRACE saves the original candle and checks two fresh reads of MT5 history. [Recovery checks](CHANGELOG.md)
 
@@ -63,13 +65,15 @@ TRACE source code is licensed under the [Apache License 2.0](LICENSE). See [NOTI
 
 [Cài đặt](docs/INSTALL.md) · [Cách hoạt động](docs/ARCHITECTURE.md) · [Chẩn đoán](docs/TROUBLESHOOTING.md) · [Thay đổi](CHANGELOG.md) · [Apache 2.0](LICENSE)
 
+**Điểm mới của 2320** · TraceReader 23.20 tự nhận tài khoản đang đăng nhập MT5. Với tài khoản Real và Demo ngoài phạm vi hỗ trợ, TRACE chỉ hiển thị thông tin. Quyền giao dịch không chuyển theo tài khoản. [Cập nhật và đổi tài khoản](docs/INSTALL.md#đổi-tài-khoản-mt5)
+
 **Điểm mới của 2319** · Khi số tick của nến M1 thay đổi, TRACE lưu nến gốc và đối chiếu hai lần đọc lịch sử MT5 trước khi khôi phục phiên Demo đã được phép. [Các bước kiểm tra](CHANGELOG.md)
 
 **Điểm mới của 2318** · Trên Trial14 hedging, TRACE vẫn mở và giữ một vị thế riêng khi có lệnh ngoài độc lập. [Quyền quản lý và giới hạn vốn](docs/EXECUTION.md#tiếng-việt)
 
 **Kết nối lại trên 2317** · Khi MT5 kết nối lại, TRACE bỏ tín hiệu cũ. Nếu có vị thế lúc mất kết nối, TRACE chờ vị thế đóng và đối chiếu lịch sử với TraceGuard 23.17 trước khi xét lệnh mới. [Điều kiện để tiếp tục giao dịch](docs/EXECUTION.md#tiếng-việt)
 
-> **Chỉ dùng tiền ảo.** Bản 2319 hỗ trợ XAUUSD trên Exness MT5 Demo USD. Chế độ học trực tiếp giới hạn ở Exness-MT5Trial14. Kết quả mô phỏng và Demo không dự báo lợi nhuận. Dịch vụ AI bên ngoài có thể phát sinh chi phí.
+> **Chỉ dùng tiền ảo.** Bản 2320 hỗ trợ giao dịch XAUUSD trên Exness MT5 Demo USD. Chế độ học trực tiếp giới hạn ở Exness-MT5Trial14. Kết quả mô phỏng và Demo không dự báo lợi nhuận. Dịch vụ AI bên ngoài có thể phát sinh chi phí.
 
 ![Màn hình Hoạt động AI trên dữ liệu kiểm thử cách ly](docs/images/activity.png)
 

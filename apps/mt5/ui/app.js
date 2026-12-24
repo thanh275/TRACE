@@ -261,7 +261,7 @@ function frameBar(minutes,dialog=false){
  return S.frames.map(f=>{
   const name=frameName(f.minutes),current=minutes===f.minutes,w=f.test_window;
   const mode=dialog?(f.profile.rr?"RR "+fmt(f.profile.rr):"Theo AI"):
-    f.paper_only?(S.settings.research?"AI · Lệnh ảo":"Demo tắt"):usesDemo(f)?(S.frame_demo?.upgrade?"Chờ duyệt":S.safety.paused?"Demo dừng":S.safety.active&&!S.frame_demo?.blocked?.[f.minutes]?"Demo bật":"Demo chờ"):
+    S.monitor?"Chỉ đọc":f.paper_only?(S.settings.research?"AI · Lệnh ảo":"Demo tắt"):usesDemo(f)?(S.frame_demo?.upgrade?"Chờ duyệt":S.safety.paused?"Demo dừng":S.safety.active&&!S.frame_demo?.blocked?.[f.minutes]?"Demo bật":"Demo chờ"):
     !S.settings.research?"Đã dừng":f.busy?"Nghiên cứu":!S.account?.fresh?"Chờ giá":
     f.proposed?"Có đề xuất":w.size<900?"Chờ nến":f.observation.active?"Lệnh ảo":"Quan sát";
   return `<button data-do="${dialog?"configFrame":"focusFrame"}" data-minutes="${f.minutes}" aria-pressed="${current}"
@@ -369,8 +369,15 @@ function quickControls(){
  check.disabled=Boolean(fatal)||(!S.frame_demo&&!currentFrame().main);
  check.parentElement.title=check.disabled?"Phiên Demo gắn với "+frameName(S.profile.minutes)+". Đổi khung xem không đổi quyền.":"Bật lần đầu cần duyệt trên Mac.";
  if(S.frame_demo)check.parentElement.title="Bỏ chọn và xác nhận để ngừng mở lệnh Demo. AI vẫn phân tích và học từ lệnh ảo. Chuyển thẻ chỉ thay đổi khung xem.";
- check.checked=permitted;
- check.parentElement.classList.toggle("armed",permitted);
+ if(S.monitor){
+  check.disabled=true;
+  check.checked=false;
+  check.parentElement.title="Chỉ đọc";
+  check.parentElement.classList.remove("armed");
+ }else{
+  check.checked=permitted;
+  check.parentElement.classList.toggle("armed",permitted);
+ }
  const f=$("#frame");
  f.disabled=false;
  if(f.value!==String(S.viewed_minutes))f.value=String(S.viewed_minutes);
@@ -659,6 +666,19 @@ function otherOffers(){
  return `<div class="review-callout"><p>Có đề xuất giới hạn Demo trên khung khác. Chọn để kiểm tra.</p>
   <div class="cluster">${S.other_reviews.map(x=>btn("focusFrame","Xem "+x.frame,`data-minutes="${x.minutes}"`)).join("")}</div></div>`;
 }
+function monitorCard(m){
+ const reason=m.environment==="real"?"TRACE không giao dịch bằng tiền thật.":({
+  switch:"Quyền Demo vẫn gắn với tài khoản đã duyệt.",
+  symbol:"Chọn đúng XAUUSD trong Market Watch.",
+  indicators:"MT5 chưa tính được chỉ báo.",
+  quote:"Chưa có giá hai chiều."
+ })[m.reason]||"Giao dịch Demo cần Exness USD và XAUUSD.";
+ return `<section class="panel card" data-monitor><div class="line">
+  <h2>MT5 · ${m.environment==="real"?"Real":"Demo"}</h2>${badge("Chỉ đọc","amber")}</div>
+  ${para(reason)}${kv([["Máy chủ",m.server],["Tài khoản rút gọn",m.alias],["Tiền tệ",m.currency],
+   ["Vị thế",fmt(m.positions)],["Lệnh chờ",fmt(m.orders)],["Cập nhật",date(m.utc,true)]])}
+  ${S.safety.protection_warning?para(S.safety.protection_warning):""}</section>`;
+}
 function overview(){
  quickControls();
  const s=S.safety,a=S.account,connected=a?.connected,fresh=a?.fresh,locked=s.locks.length>0;
@@ -720,7 +740,7 @@ function overview(){
  body+=`<div class="connections">${conn("chip",currentModel(),S.model.ready&&!S.model.checking&&S.service.provider==="ollama"?"Sẵn sàng":S.model.message,S.model.ready&&!S.model.checking?"live":"warn")}
  ${conn("mt","MetaTrader 5",connected?fresh?"Đã kết nối"+(S.ping_us>0?" · "+fmt(S.ping_us/1000,1)+" ms":""):"Chờ giá mới":"Chưa có tín hiệu",fresh?"live":"warn")}
  ${conn("shield","Giao dịch",f.paper_only?"AI · Lệnh ảo":!usesDemo(f)&&s.enabled?"Khung này chỉ quan sát":locked?"Đang khóa":S.frame_demo?.blocked?.[f.minutes]?"Chờ kiểm tra":s.active?(S.settings.manual?"Theo xác nhận":"Đang bật"):!s.enabled?"Chưa bật":s.paused?"Đang dừng":"Chờ kiểm tra",locked?"danger":s.active?"live":"")}</div>`;
- set("#summary",body);
+ set("#summary",S.monitor?monitorCard(S.monitor):body);
  const taskRows=S.tasks.map(t=>`<div class="card panel task"><div class="line"><div class="task-source">${["done","cancelled"].includes(t.state)?badge(human(t.state)):""} ${t.owner?"Anh giao":t.origin==="starter"?"Chủ đề có sẵn":"AI đề xuất"} · ${frameName(t.minutes||1)} · <span title="Tiến độ các bước nghiên cứu của nhiệm vụ">Tiến độ ${fmt(t.progress)}%</span></div>
  ${taskStatus(t)}</div>
  <div class="title">${esc(t.title)}</div>${t.reason?`<small>${!S.settings.research&&["queued","waiting","running"].includes(t.state)?"Trước khi dừng · ":""}${esc(t.reason)}</small>`:""}${taskBoundary(t)}${evidence(t.ref)}</div>`);
@@ -913,6 +933,7 @@ function feeNotice(a){
  return a?.connected&&!S.observed?para("Chưa có mẫu phí mở và đóng trên tài khoản này. Sổ ảo tạm dùng ước tính. Nếu cần lệnh thử trên Demo để đối chiếu phí, anh sẽ duyệt riêng trước khi gửi."):"";
 }
 function dataPanel(){
+ if(S.monitor)return modal("MetaTrader 5",monitorCard(S.monitor));
  const a=S.account,k=S.info,q=S.quality,b=k.breaks,z=k.tick_quality,w=S.test_window,g=S.reader_gap;
  modal("Kết nối và chất lượng dữ liệu",`<h3>MT5 Exness Demo</h3>${para(S.market+" "+S.guard)}
  ${kv([["Máy chủ",a?.server],["Tài khoản rút gọn",a?.alias],["Loại tài khoản",a?.mode==="hedging"?"Tách vị thế":a?"Gộp vị thế":null],
@@ -1068,7 +1089,7 @@ function updateSources(){
  const phase={before:"Trước tin",during:"Trong tin",after:"Sau tin"}[S.event_check?.event?.phase];
  const current=S.event_check;
  const match=S.cross;
- set("#sourceDetails",`<section class="panel card"><div class="line"><h3>MT5 · Exness Demo</h3>${badge(S.account?.connected?"Đã kết nối":"Chờ MT5",S.account?.connected?"live":"")}</div>
+ set("#sourceDetails",(S.monitor?monitorCard(S.monitor):"")+`<section class="panel card"><div class="line"><h3>MT5 · Exness Demo</h3>${badge(S.account?.connected?"Đã kết nối":"Chờ MT5",S.account?.connected?"live":"")}</div>
  <p>Giá duy nhất để kiểm chứng trước khi giao dịch và tính lệnh XAUUSD.</p>
  ${kv([["Nến M1 đã nhận",fmt(S.info.bars)],["M1 đầu · giờ sàn",date(S.info.first,true,true)],["Tick từ sàn",fmt(S.info.ticks)],["Phút khớp đủ giá và số tick",fmt(q.verified)],
  ["Chưa đủ bằng chứng",fmt(q.incomplete)+" phút"],["Còn chờ đối chiếu",fmt(q.waiting)+" gói 15 phút"],
@@ -1227,6 +1248,7 @@ function analysisProgress(minutes=null){
  <small>${frame?.approved?.length?(frame.upgrade?"Khung phiên trước · ":"Khung đã duyệt · ")+esc(demoFramesLabel())+" · Tối đa một vị thế. ":""}Chỉ xét tín hiệu còn hạn. Kết quả lệnh đã đóng được lưu để phân tích sau khi kết nối lại.</small></div>`;
 }
 function tradeView(){
+ if(S.monitor){set("#trades",monitorCard(S.monitor));return}
  const a=S.account,s=S.safety,active=s.active,locked=Boolean(s.locks.length);
  const note=locked?s.locks.map(x=>x.text).join(" "):s.protected?"EA đã nhận diện vị thế AI và đã thấy cả TP và SL trên máy chủ.":s.enabled?(!s.accepted?"Đã duyệt trên Mac, đang chờ EA xác nhận phiên vốn và giới hạn.":s.reasons[0]||S.guard):
    S.learning?"Anh có thể chọn học trực tiếp với lô nhỏ nhất hoặc đợi chiến lược đạt kiểm định độc lập.":"Chỉ mở vị thế sau khi anh duyệt tài khoản, bằng chứng bảo vệ và cả ba giới hạn rủi ro.";
@@ -1929,7 +1951,7 @@ function quit(choices){
 }
 function render(){
  const s=S.safety,mode=$("#mode"),locked=s.locks.length;
- mode.textContent=S.offline?"Mẫu cách ly":locked?"Đang khóa":s.active?(S.settings.manual?"Demo · Xác nhận từng lệnh":"Demo đang bật"):!s.enabled?"Chỉ quan sát":s.paused?"Đang dừng":"Chờ kiểm tra";
+ mode.textContent=S.monitor?"Chỉ đọc":S.offline?"Mẫu cách ly":locked?"Đang khóa":s.active?(S.settings.manual?"Demo · Xác nhận từng lệnh":"Demo đang bật"):!s.enabled?"Chỉ quan sát":s.paused?"Đang dừng":"Chờ kiểm tra";
  mode.className="badge "+(locked?"danger":s.active?"live":"");
  const alert=$("#alert");
  let message=fatal||s.locks.map(l=>l.text).join(" ")||(S.alert?.title||"");

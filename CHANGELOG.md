@@ -1,5 +1,17 @@
 # Changelog · Lịch sử thay đổi
 
+## 2320 · 24/12/2026
+
+**English**
+
+- TraceReader 23.20 detects MT5 Demo and Real logins across brokers. A read-only summary stays separate from the approved Demo account. The reader now identifies the account in its ready signal so TRACE can reject mismatched snapshots.
+- Upgrade TRACE and TraceReader together. TraceGuard 23.18 is unchanged. No real-money execution.
+
+**Tiếng Việt**
+
+- TraceReader 23.20 nhận diện tài khoản MT5 Demo và Real ở các sàn. Bảng chỉ đọc tách khỏi phiên Demo đã duyệt. Tín hiệu sẵn sàng có mã nhận diện để TRACE loại dữ liệu sai tài khoản.
+- Cập nhật đồng thời TRACE và TraceReader. Giữ TraceGuard 23.18. Không đặt lệnh tiền thật.
+
 ## 2319 · 24/12/2026
 
 **English**

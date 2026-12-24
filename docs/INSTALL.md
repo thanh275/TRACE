@@ -11,6 +11,16 @@ TRACE nghiên cứu XAUUSD và hỗ trợ giao dịch bằng tiền ảo trên E
 5. Khi cài mới hoàn toàn và MT5 chưa chạy, TRACE thử mở MT5 với [cấu hình StartUp](https://www.metatrader5.com/en/terminal/help/start_advanced/start) chạy TraceHistory trên XAUUSD M1. Đây là phiên bản script chỉ đọc của TraceReader, dùng cùng khóa để tránh hai bộ đọc. Nó dừng khi TRACE ngừng yêu cầu dữ liệu. TRACE nhận nến M1 đã đóng, tự ghép khung lớn và đọc dần lịch sử khả dụng theo giới hạn của MT5. Đợi số nến và tick tăng để xác nhận. Không suy ra kết nối chỉ từ sự có mặt của tệp EX5.
 6. MT5 giữ nguyên cửa sổ đã mở. Để dịch vụ chạy lâu dài, trong **View → Navigator → Services**, chọn Refresh rồi **Add Service → Start** cho từng dịch vụ chưa có phiên. Nếu script đang giữ bộ đọc, hãy thoát TRACE khi tài khoản trống, đợi script dừng trước khi khởi chạy TraceReader. [MT5 ghi nhớ các dịch vụ đã chạy](https://www.metatrader5.com/en/terminal/help/algotrading/trade_robots_indicators). Chỉ gắn một TraceGuard lên biểu đồ XAUUSD khi muốn dùng Demo. Quyền trên MT5, lựa chọn AI, quyền tính lot và phiên Demo thuộc máy đang sử dụng. Không tự cấp quyền từ mã nguồn.
 
+## Đổi tài khoản MT5
+
+Đăng nhập trong MT5. Khi TraceReader 23.20 đang chạy trong cùng terminal, TRACE tự nhận tài khoản Demo hoặc Real. Thẻ chỉ đọc hiển thị máy chủ, mã rút gọn, tiền tệ, số vị thế và số lệnh chờ. Không cần báo giá XAUUSD để nhận diện. TRACE không dùng tài khoản Real làm nguồn nghiên cứu hay gửi lệnh.
+
+![Chế độ chỉ đọc trên dữ liệu tài khoản MT5 giả lập](images/account-monitor.png)
+
+Trước khi đổi, chờ tài khoản Demo trống và TRACE đối chiếu xong các yêu cầu. Quyền Demo gắn với nguồn ban đầu. Khi quay lại, TRACE cần dữ liệu mới và xác nhận khớp từ TraceGuard. Các khóa an toàn và lệnh dừng vẫn có hiệu lực.
+
+**Nâng cấp** · Dựng và cài bản mới theo bước 3. Sao lưu bộ đọc cũ, dừng dịch vụ TraceReader và chép `dist/MT5/TRACE.app/Contents/Resources/terminal/TraceReader.ex5` vào `MQL5/Services` của MT5. Chọn Refresh trong Services, sau đó Start đúng một phiên TraceReader. Chỉ gắn TraceGuard trên tài khoản Demo đã duyệt. Bản công khai không kèm quyền cá nhân.
+
 ## Chọn AI
 
 Nút hình địa cầu cạnh trạng thái chuyển ngôn ngữ. Hai ảnh trên GitHub được chụp bằng tiếng Anh trong bản kiểm thử tách biệt, dùng dữ liệu mẫu. Xem [cách kiểm tra giá và đo độ trễ](EXECUTION.md#tiếng-việt).

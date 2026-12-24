@@ -24,6 +24,14 @@ class FrameError(ValueError):
     pass
 
 
+class MonitorOnly(FrameError):
+    """A fresh login for display only. Never return it as a trading account."""
+    def __init__(self,mode,uid,server,currency,positions,orders,utc,reason):
+        super().__init__("MT5 đã kết nối ở chế độ chỉ đọc.")
+        self.view=dict(environment=mode,alias=uid[:8].upper(),server=server,currency=currency,
+                       positions=positions,orders=orders,utc=utc,reason=reason)
+
+
 def require(ok, reason="Khung dữ liệu MT5 không hợp lệ."):
     if not ok:
         raise FrameError(reason)
@@ -116,11 +124,21 @@ class Bridge:
     def read_account(self, now=None):
         now=int(now or time.time())
         h,rows=decode(self.frame("status"),"status")
-        require(len(h)==4 and not rows)
+        require(not rows)
+        if len(h)==10 and h[3] in ("monitor","symbol","indicators","quote"):
+            mode,uid,server,currency=h[4:8]
+            require(-1<=now-natural(h[2])<=4,"Mất tín hiệu mới từ MT5.")
+            require(mode in ("real","demo") and re.fullmatch("[a-f0-9]{32}",uid)
+                    and server.strip() and len(server)<=128 and server.isprintable()
+                    and currency.strip() and len(currency)<=32 and currency.isprintable())
+            raise MonitorOnly(mode,uid,server,currency,natural(h[8]),natural(h[9]),natural(h[2]),h[3])
+        # Legacy readers send four fields. Reader 23.20 binds ready to its snapshot.
+        require(len(h)==4 or (len(h)==5 and h[3]=="ready"))
         require(h[3]=="ready",STATUS.get(h[3],"Đang kiểm tra MT5."))
         header,rows=decode(self.frame("account"),"account")
         require(len(header)==len(HEADER))
         a=dict(zip(HEADER,header))
+        require(len(h)==4 or h[4]==a["account"],"Đang đồng bộ tài khoản MT5.")
         require(re.fullmatch("[a-f0-9]{32}",a["account"]) and
                 re.fullmatch("Exness-[a-zA-Z0-9_.-]{1,48}",a["server"],re.I) and
                 a["environment"]=="demo" and a["currency"]=="USD" and

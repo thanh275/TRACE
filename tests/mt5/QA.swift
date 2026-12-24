@@ -219,6 +219,8 @@ final class QA {
         if !["full","draft","review"].contains(where:{ FileManager.default.fileExists(atPath:base.appendingPathComponent($0).path) }) {
             tests.insert(contentsOf:[
                 ("$('#language').value='en';$('#language').dispatchEvent(new Event('change'))","document.documentElement.lang==='en' && $('#mode').previousElementSibling.contains($('#language')) && $('header .emergency').textContent.includes('Emergency stop') && !S.safety.enabled && "+ok,"activity-en"),
+                ("S.monitor={environment:'real',server:'Fixture EU',alias:'ABCD1234',currency:'EUR',positions:2,orders:0,utc:S.now};overview();tradeView()","$('#tradeToggle').disabled && !$('#tradeToggle').checked && $('#summary [data-monitor]').innerText.includes('Real') && $('#trades').innerText.includes('ABCD1234') && !$('#trades [data-do=approval]')",""),
+                ("S.monitor=null;overview()","!$('#summary [data-monitor]') && !$('#tradeToggle').disabled",""),
                 ("$('#language').value='es';$('#language').dispatchEvent(new Event('change'))","$('header .emergency').textContent.includes('Parada urgente') && $('header .emergency').getBoundingClientRect().right<=innerWidth && !S.safety.enabled",""),
                 ("$('#language').value='ja';$('#language').dispatchEvent(new Event('change'))","$('header .emergency').textContent.includes('緊急停止') && $('#language').value==='ja' && !S.safety.enabled",""),
                 ("$('#language').value='zh-Hans';$('#language').dispatchEvent(new Event('change'))","$('header .emergency').textContent.includes('紧急停止') && $('#mode').textContent.includes('沙盒') && !S.safety.enabled",""),

@@ -27,6 +27,8 @@ jobs:
         run: /usr/bin/python3 -ISB tests/mt5/run.py 2314
       - name: Check recovery after an MT5 disconnect with synthetic ticks
         run: /usr/bin/python3 -ISB tests/mt5/run.py 2317
+      - name: Check read-only MT5 login switches
+        run: /usr/bin/python3 -ISB tests/mt5/run.py 2320
       - name: Exercise the independent Demo gate
         run: |
           clang++ -std=c++17 -Wall -Werror -O2 tests/mt5/gate.cpp -o "$RUNNER_TEMP/gate"

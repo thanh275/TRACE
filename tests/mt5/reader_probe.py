@@ -6,7 +6,7 @@ root=Path(__file__).resolve().parents[2]
 work=root/".work/mt5"
 src=root/"apps/mt5/terminal"
 sys.path.insert(0,str(root/"apps/mt5"))
-from engine.market import Bridge,Market,decode,compare_indicators,FrameError
+from engine.market import Bridge,Market,decode,compare_indicators,FrameError,MonitorOnly
 
 assert work==work.resolve() and src==src.resolve()
 work.mkdir(parents=True,exist_ok=True)
@@ -26,7 +26,7 @@ assert "[]" not in s and "(string)" not in s
 (work/"reader-body.hpp").write_text(s)
 subprocess.run(["xcrun","clang++","-std=c++17","-O1","-Wall","-Werror","-I",str(work),"-I",str(src),
                 str(root/"tests/mt5/reader_stub.cpp"),"-o",str(work/"reader-probe")],check=True)
-cases={"real":"wrong_account","offline":"offline","indicators":"indicators","no_request":"standby",
+cases={"real":"monitor","other_demo":"monitor","offline":"offline","indicators":"indicators","no_request":"standby",
         "expired":"standby","no_quote":"quote","ambiguous_gold":"symbol"}
 for name in ("past_ok","past_stale","past_other","past_large","past_future","past_exposed","normal","short_first","short_second","suffix","position","paid","monthly_fee","incomplete","repeat","ack","bad_ack"):
     cases[name]="ready"
@@ -50,6 +50,17 @@ for scenario,expected in cases.items():
         assert h[3]==expected,scenario
         if expected!="ready":
             assert not (folder/"account.tsv").exists()
+            if expected in ("monitor","symbol","quote","indicators"):
+                try:
+                    b.read_account(t)
+                    raise AssertionError("Monitor became a trading feed")
+                except MonitorOnly as exc:
+                    assert exc.view["environment"]==("real" if scenario=="real" else "demo")
+                    assert exc.view["reason"]==expected
+                    if expected=="monitor":
+                        assert exc.view["currency"]=="EUR" and exc.view["server"]=="Other Broker"
+                        assert list(folder.iterdir())==[folder/"status.tsv"]
+                    assert b"11111" not in b.frame("status")
             continue
         a=b.read_account(t)
         assert a["symbol"]==("XAUUSDm" if scenario=="suffix" else "XAUUSD") and a["fresh"],scenario

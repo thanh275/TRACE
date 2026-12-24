@@ -20,7 +20,7 @@ from . import evolution, economy, macro, micro, reference as external_data
 from .forward import Forward,history,open_pair
 from .multiframe import Timeframes
 from .journal import Journal,Memory,now,normalize,QUOTA,Damaged,fresh_id
-from .market import Market,FrameError,key_for,compare_indicators,quality_issue
+from .market import Market,FrameError,MonitorOnly,key_for,compare_indicators,quality_issue
 from .safeio import APP_HOME,EXCHANGE,canonical,digest,read_bytes,plain,directory
 from .safety import trace_book,verified_protection,protection_warning
 from .safety import Safety,Confirmations,Denied,insist,reference,gate,matches,exit_options,valid_caps,identity
@@ -132,6 +132,7 @@ class App:
         self.src=self.j.get("last_src","")
         self.offset=self.j.get("server_offset",0)
         self.info=self.j.get("coverage:"+self.src,{})
+        self.monitor=None
         self.market_status="Đang kiểm tra MT5."
         self.guard_status="Chưa có xác nhận từ EA."
         self.quality={}
@@ -261,6 +262,9 @@ class App:
 
     def _new_source(self,a):
         if self.d["enabled"] and self.d["source"]!=a["source"]:
+            if a["connected"]:
+                raise MonitorOnly("demo",a["account"],a["server"],a["currency"],
+                                  len(a["positions"]),len(a["orders"]),a["utc"],"switch")
             raise FrameError("Tài khoản khác phiên Demo đã duyệt. Đã chặn mở mới.")
         if self.src==a["source"]:
             return
@@ -494,6 +498,7 @@ class App:
 
     def observe(self):
         t=now()
+        self.monitor=None
         previous=self.market_status
         previous_gap=self.d.get("last_gap")
         confirmed=bool((self.d["proof"] or {}).get("accepted"))
@@ -548,6 +553,8 @@ class App:
             else:
                 self.control.disconnect()
         except (FileNotFoundError,FrameError) as exc:
+            if isinstance(exc,MonitorOnly):
+                self.monitor=exc.view
             self.reader_missing=isinstance(exc,FileNotFoundError)
             self.read_error=True
             self.account=self.guard=None
@@ -1672,6 +1679,7 @@ class App:
     def fail(self,exc):
         self.read_error=True
         self.account=self.guard=None
+        self.monitor=None
         self.market_status="Kiểm tra chưa hoàn tất. Đã chặn mở mới."
         self.cancel.set()
         if isinstance(exc,(OSError,Damaged)):
@@ -2882,7 +2890,7 @@ class App:
         if key!=self.learned_key:
             self.learned=training_review(self.j,self.src,limit=12)["recent"]
             self.learned_key=key
-        return dict(view=self.selected,offline=self.offline,now=now(),revision=self.state_revision,account=status_reference(a,g),
+        return dict(view=self.selected,offline=self.offline,now=now(),revision=self.state_revision,account=status_reference(a,g),monitor=self.monitor,
                     mt5_setup=self.install_status,installing=self.install_job is not None,market=self.market_status,guard=self.guard_status,ping_us=(g or {}).get("ping_us"),info=self.info,quality=self.quality,observed=self.observed,
                     service=self.router.choice,local_models=self.local_models,efforts=dict(ollama=self.local_efforts,deepseek=providers.DEEP_EFFORTS),
                     plans=self.plans.view(self,now()),study_lab=self.observatory.view(self,now()),

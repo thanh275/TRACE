@@ -2,6 +2,17 @@
 (() => {
  const languages=["vi","en","es","zh-Hans","ja"];
  const labels=[
+  ["TRACE không giao dịch bằng tiền thật.", "TRACE does not trade with real money.", "TRACE no opera con dinero real.", "TRACE 不使用真实资金交易。", "TRACE は実資金で取引しません。"],
+  ["Quyền Demo vẫn gắn với tài khoản đã duyệt.", "Demo permissions stay with the approved account.", "Los permisos Demo siguen vinculados a la cuenta aprobada.", "模拟交易权限仍绑定到已批准的账户。", "デモ権限は承認済み口座にのみ適用されます。"],
+  ["Giao dịch Demo cần Exness USD và XAUUSD.", "Demo trading requires an Exness USD account and XAUUSD.", "El modo Demo requiere una cuenta Exness en USD y XAUUSD.", "模拟交易需要 Exness 美元账户和 XAUUSD。", "デモ取引には Exness 米ドル口座と XAUUSD が必要です。"],
+  ["MT5 đã kết nối ở chế độ chỉ đọc.", "MT5 connected in read-only mode.", "MT5 conectado en modo de solo lectura.", "MT5 已连接，只读模式。", "MT5 に読み取り専用で接続しました。"],
+  ["Máy chủ", "Server", "Servidor", "服务器", "サーバー"],
+  ["Tài khoản rút gọn", "Account alias", "Alias de la cuenta", "账户别名", "口座の別名"],
+  ["Tiền tệ", "Currency", "Divisa", "货币", "通貨"],
+  ["Cập nhật", "Updated", "Actualización", "更新时间", "更新日時"],
+  ["Chọn đúng XAUUSD trong Market Watch.", "Select XAUUSD in Market Watch.", "Selecciona XAUUSD en Observación del Mercado.", "请在市场报价中选择 XAUUSD。", "気配値表示で XAUUSD を選択してください。"],
+  ["MT5 chưa tính được chỉ báo.", "Waiting for MT5 indicators.", "Esperando indicadores de MT5.", "正在等待 MT5 指标。", "MT5 の指標を待っています。"],
+  ["Chưa có giá hai chiều.", "Waiting for bid and ask prices.", "Esperando precios de compra y venta.", "等待买卖报价。", "売値・買値を待っています。"],
   ["Ngoài TRACE","Outside TRACE","Fuera de TRACE","TRACE 以外","TRACE 管理外"],
   ["Vị thế","Positions","Posiciones","持仓","ポジション"],
   ["Lệnh chờ","Pending orders","Órdenes pendientes","挂单","待機注文"],
