@@ -27,7 +27,7 @@ Before switching, wait for the current Demo account to have no open positions or
 Use an Apple Silicon Mac with macOS 13 or newer, Xcode Command Line Tools, Node.js and the standard [MetaTrader 5 installation](https://www.metatrader5.com/en/terminal/help/start_advanced/install_mac). Open MT5, sign in to an Exness USD Demo account and select XAUUSD in Market Watch. Close MT5 normally for first-run history startup.
 
 ```sh
-git clone https://github.com/thanh27592/TRACE.git
+git clone https://github.com/thanh275/TRACE.git
 cd TRACE
 ./TRACE.command
 ```

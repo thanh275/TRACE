@@ -29,7 +29,7 @@
 Use an Apple Silicon Mac running macOS 13 or later with Xcode Command Line Tools, Node.js and [MT5 for Mac](https://www.metatrader5.com/en/terminal/help/start_advanced/install_mac). Open MT5 and sign in to a Demo account. Then run the following commands in Terminal.
 
 ```sh
-git clone https://github.com/thanh27592/TRACE.git
+git clone https://github.com/thanh275/TRACE.git
 cd TRACE
 ./TRACE.command
 ```
@@ -88,7 +88,7 @@ TRACE source code is licensed under the [Apache License 2.0](LICENSE). See [NOTI
 Chuẩn bị Mac Apple Silicon chạy macOS 13 trở lên, Xcode Command Line Tools, Node.js và [MT5 cho Mac](https://www.metatrader5.com/en/terminal/help/start_advanced/install_mac). Mở MT5 một lần và đăng nhập tài khoản Demo. Sau đó chạy các lệnh sau trong Terminal.
 
 ```sh
-git clone https://github.com/thanh27592/TRACE.git
+git clone https://github.com/thanh275/TRACE.git
 cd TRACE
 ./TRACE.command
 ```
